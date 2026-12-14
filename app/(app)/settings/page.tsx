@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTheme } from 'next-themes'
 import { toast } from 'sonner'
-import { Archive, CalendarDays, Check, Database, Download, Landmark, Plus, RotateCcw, Trash2, Users, X } from 'lucide-react'
+import { Archive, CalendarDays, Check, Database, Download, Landmark, Plus, Repeat, RotateCcw, Trash2, Users, X } from 'lucide-react'
 import { Badge, Button, Card, CardHeader, Field, Input, PageHeader, Segmented, Select } from '@/components/ui'
 import { useSession } from '@/components/shell/session'
 import { getDb } from '@/lib/db/adapter'
@@ -15,6 +15,7 @@ import { useCalendarEvents } from '@/lib/calendar-client'
 import { channelKind, channelMode, useCalendarUrl, useChannels } from '@/lib/settings'
 import type { Channel, ChannelKind } from '@/lib/finance/defaults'
 import { cn } from '@/lib/utils'
+import { WEEKDAYS } from '@/lib/routines'
 
 const SWATCHES = ['#34d399', '#4ade80', '#2dd4bf', '#38bdf8', '#60a5fa', '#818cf8', '#a78bfa', '#c084fc', '#e879f9', '#f472b6', '#f87171', '#fb923c', '#fbbf24', '#94a3b8', '#64748b']
 
@@ -81,6 +82,43 @@ function Channels() {
         {list.length < 4 && <Button size="sm" variant="ghost" onClick={() => setDraft([...list, { id: `ch-${Date.now().toString(36)}`, label: 'New channel', target: 0, kind: 'other', followUpDays: 3 }])}><Plus />Add channel</Button>}
         {draft && <Button size="sm" variant="primary" className="ml-auto" onClick={async () => { await setChannels(draft); setDraft(null); toast.success('Channels saved') }}><Check />Save</Button>}
       </div>
+    </Section>
+  )
+}
+
+function Routines() {
+  const { data: routines } = useRows('routines', { order: [{ col: 'sort' }] })
+  const m = useMutate('routines')
+  const [f, setF] = useState({ title: '', weekday: '5', link: '' })
+  const add = async () => {
+    if (!f.title.trim()) return
+    await m.insert({ title: f.title.trim(), weekday: parseInt(f.weekday), link: f.link.trim() || null, notes: null, active: true, sort: routines.length })
+    setF({ title: '', weekday: f.weekday, link: '' })
+  }
+  return (
+    <Section id="routines" title="Weekly routines" icon={Repeat} sub="Jobs you do on the same day every week. They show on Home that day and stay there until ticked off.">
+      <div className="flex flex-col gap-2">
+        {routines.map((r) => (
+          <div key={r.id} className={cn('grid grid-cols-[1fr_8rem_2.25rem] gap-2 sm:grid-cols-[1fr_8rem_12rem_2.25rem_2.25rem]', !r.active && 'opacity-50')}>
+            <Input defaultValue={r.title} onBlur={(e) => e.target.value.trim() && e.target.value !== r.title && m.update(r.id, { title: e.target.value.trim() })} aria-label="Routine" />
+            <Select value={String(r.weekday)} onChange={(e) => m.update(r.id, { weekday: parseInt(e.target.value) })} aria-label="Day">
+              {WEEKDAYS.map((d, i) => <option key={d} value={i}>{d}</option>)}
+            </Select>
+            <Input defaultValue={r.link ?? ''} placeholder="Link (optional)" className="hidden sm:block" aria-label="Link"
+              onBlur={(e) => (e.target.value.trim() || null) !== r.link && m.update(r.id, { link: e.target.value.trim() || null })} />
+            <Button variant="ghost" size="icon" className="hidden sm:flex" title={r.active ? 'Pause' : 'Resume'} onClick={() => m.update(r.id, { active: !r.active })}>{r.active ? <Archive /> : <RotateCcw />}</Button>
+            <Button variant="ghost" size="icon" aria-label="Delete routine" onClick={() => { if (confirm(`Delete “${r.title}”?`)) m.remove(r.id) }}><Trash2 /></Button>
+          </div>
+        ))}
+        {!routines.length && <p className="text-sm text-faint">No routines yet.</p>}
+      </div>
+      <form className="mt-4 flex flex-wrap gap-2 border-t border-line pt-4" onSubmit={(e) => { e.preventDefault(); add() }}>
+        <Input value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} placeholder="e.g. Send client reports" className="min-w-48 flex-1" />
+        <Select value={f.weekday} onChange={(e) => setF({ ...f, weekday: e.target.value })} className="w-36">
+          {WEEKDAYS.map((d, i) => <option key={d} value={i}>{d}</option>)}
+        </Select>
+        <Button type="submit"><Plus />Add routine</Button>
+      </form>
     </Section>
   )
 }
@@ -264,6 +302,7 @@ export default function SettingsPage() {
       <PageHeader title="Settings" className="mb-0" />
       <Profile />
       <Channels />
+      <Routines />
       {s.isOwner && <Categories />}
       {s.isOwner && <Rules />}
       {s.isOwner && <Integrations />}

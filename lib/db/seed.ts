@@ -5,6 +5,7 @@ import type { Db } from './adapter'
 import type { Category, NewRow, Scope, Stage } from './types'
 import { DEFAULT_CATEGORIES, DEFAULT_HABITS } from '@/lib/finance/defaults'
 import { habitSuccess } from '@/lib/metrics'
+import { DEFAULT_ROUTINES } from '@/lib/routines'
 
 /** Creates default finance categories (and habits) the first time an owner signs in. */
 export async function ensureDefaults(db: Db) {
@@ -23,6 +24,12 @@ export async function ensureDefaults(db: Db) {
     const habits = await db.list('habits', { limit: 1 })
     if (habits.length === 0) await db.insert('habits', DEFAULT_HABITS.map((h, i) => ({ ...h, sort: i, active: true })))
     await db.upsert('settings', { key: 'habits_seeded', value: true }, 'user_id,key')
+  }
+  const routinesFlag = await db.list('settings', { filters: [{ col: 'key', op: 'eq', value: 'routines_seeded' }] })
+  if (routinesFlag.length === 0) {
+    const existing = await db.list('routines', { limit: 1 })
+    if (existing.length === 0) await db.insert('routines', DEFAULT_ROUTINES.map((r, i) => ({ ...r, sort: i, active: true })))
+    await db.upsert('settings', { key: 'routines_seeded', value: true }, 'user_id,key')
   }
 }
 

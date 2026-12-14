@@ -14,6 +14,7 @@ The daily HQ for Scale Storm: CRM, outreach, business and personal finance, and 
 | **Outreach** | A CRM per channel (Cold email, Upwork, LinkedIn): Sent → Replied → Call booked → Proposal → Won/Lost boards. Upwork proposals and LinkedIn DMs are logged one by one, with "no reply" nudges; cold email is a sent counter plus a record per reply. Reply, call and close rates per channel; Connects per win; replies by campaign, template and message type. |
 | **Finance** | Business and personal: quick add, Starling CSV import or API sync, auto-categorising rules, 12-month charts, cash by client, UK tax set-aside estimate, budgets, subscriptions, savings goals, net worth |
 | **Goals & habits** | Targets that track themselves (MRR, cash, outreach…), plus habits such as wake-up time with streaks and a 28-day grid |
+| **Weekly routines** | Jobs you do on the same day each week, e.g. Friday: categorise every transaction in Starling for bookkeeping. They appear on Home that day, stay until ticked off, and build a weeks-in-a-row streak. Edit in Settings. |
 | **Notes** | Business and personal notes in one place: search, pin (pinned notes show on Home), link to a client, autosave. Business notes are shared with your team; personal notes are only ever yours. |
 | **Tasks / Meetings** | One task list for to-dos and client deliverables; meetings linked to leads and clients, plus Google Calendar |
 
