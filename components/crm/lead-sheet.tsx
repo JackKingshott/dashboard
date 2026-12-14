@@ -10,17 +10,18 @@ import { useMutate, useRows } from '@/lib/db/hooks'
 import type { Activity, Lead, Stage } from '@/lib/db/types'
 import { addDaysIso, nice, today } from '@/lib/dates'
 import { money } from '@/lib/money'
-import { channelLabel, useChannels } from '@/lib/settings'
+import { channelKind, channelLabel, channelMode, useChannels } from '@/lib/settings'
+import { MESSAGE_TYPES, isOpen, nextStage, stageStamps } from '@/lib/outreach'
 import { cn } from '@/lib/utils'
 
-export function nextStage(s: Stage): Stage | null {
-  return s === 'lead' ? 'call' : s === 'call' ? 'proposal' : s === 'proposal' ? 'won' : null
-}
+export { nextStage }
 
-/** Shared lead actions: log a follow-up, change stage. */
+/** Shared lead actions: log a follow-up, change stage (stamping the stage dates). */
 export function useLeadActions() {
   const leads = useMutate('leads')
   const acts = useMutate('activities')
+  const [channels] = useChannels()
+  const first = (l: Lead): Stage => (channelMode(channels.find((c) => c.id === l.source) ?? { id: l.source ?? '' }) === 'counter' ? 'replied' : 'sent')
   return {
     followedUp: async (l: Lead, days: number, note?: string) => {
       await leads.update(l.id, { next_follow_up: addDaysIso(today(), days) })
@@ -29,7 +30,8 @@ export function useLeadActions() {
     },
     setStage: async (l: Lead, stage: Stage, extra: Partial<Lead> = {}) => {
       if (stage === l.stage) return
-      await leads.update(l.id, { stage, stage_changed_at: new Date().toISOString(), ...(stage === 'won' || stage === 'lost' ? { next_follow_up: null } : {}), ...extra })
+      const fu = stage === 'won' || stage === 'lost' ? { next_follow_up: null } : stage !== 'sent' && (!l.next_follow_up || l.next_follow_up < today()) ? { next_follow_up: addDaysIso(today(), 2) } : {}
+      await leads.update(l.id, { stage, stage_changed_at: new Date().toISOString(), ...stageStamps(l, stage, today(), first(l)), ...fu, ...extra })
       await acts.insert({ lead_id: l.id, client_id: null, type: 'stage', body: `Moved to ${STAGES.find((s) => s.id === stage)?.label}`, occurred_at: new Date().toISOString() })
     },
   }
@@ -103,6 +105,19 @@ export function LeadSheet({ lead, onClose }: { lead: Lead | null; onClose: () =>
   if (!l) return null
 
   const items = activities.filter((a) => a.lead_id === l.id)
+  const ch = channels.find((c) => c.id === l.source)
+  const kind = channelKind(ch ?? { id: l.source ?? '' })
+  const stagesFor = STAGES.filter((s) => s.id !== 'sent' || channelMode(ch ?? { id: l.source ?? '' }) === 'records' || l.stage === 'sent')
+  const details = ([
+    [kind === 'upwork' ? 'Job link' : kind === 'linkedin' ? 'Profile' : 'Website', l.website],
+    kind === 'upwork' ? ['Bid', l.value != null ? money(l.value) : null] : null,
+    kind === 'upwork' ? ['Connects', l.connects != null ? String(l.connects) : null] : null,
+    kind === 'linkedin' ? ['Message type', MESSAGE_TYPES.find((t) => t.id === l.message_type)?.label ?? l.message_type] : null,
+    kind === 'email' ? ['Campaign', l.campaign] : null,
+    kind === 'email' ? ['Template', l.template] : null,
+    ['Sent', l.sent_at ? nice(l.sent_at, true) : null],
+    ['Replied', l.replied_at ? nice(l.replied_at, true) : null],
+  ].filter((x): x is [string, string] => !!x && !!x[1]))
   const next = nextStage(l.stage)
   const overdue = l.next_follow_up && l.next_follow_up < today()
 
@@ -113,16 +128,29 @@ export function LeadSheet({ lead, onClose }: { lead: Lead | null; onClose: () =>
         description={`${channelLabel(channels, l.source)}${l.value ? ` · ${money(l.value, { whole: true })}${l.value_type === 'monthly' ? '/mo' : ''}` : ''}`}>
         <div className="flex flex-col gap-6">
           {/* Stage */}
-          <div className="grid grid-cols-5 gap-1 rounded-xl bg-surface-2 p-1">
-            {STAGES.map((s) => (
+          <div className={cn('grid gap-1 rounded-xl bg-surface-2 p-1', stagesFor.length === 6 ? 'grid-cols-6' : 'grid-cols-5')}>
+            {stagesFor.map((s) => (
               <button key={s.id}
                 onClick={() => s.id === 'won' && !l.client_id ? setConvert(true) : s.id === 'lost' ? setLostReason('') : actions.setStage(l, s.id)}
                 className={cn('h-8 rounded-lg text-xs font-medium transition-colors',
                   l.stage === s.id ? (s.id === 'won' ? 'bg-good text-white' : s.id === 'lost' ? 'bg-bad text-white' : 'bg-accent text-white') : 'text-muted hover:bg-surface hover:text-fg')}>
-                {s.label}
+                {s.short}
               </button>
             ))}
           </div>
+
+          {/* Channel details */}
+          {details.length > 0 && (
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-2 rounded-xl border border-line p-3 text-sm">
+              {details.map(([k, v]) => (
+                <div key={k} className="min-w-0">
+                  <dt className="text-xs text-muted">{k}</dt>
+                  <dd className="truncate">{typeof v === 'string' && /^(https?:\/\/|www\.|[a-z0-9.-]+\.[a-z]{2,}\/)/i.test(v)
+                    ? <a href={v.startsWith('http') ? v : `https://${v}`} target="_blank" rel="noreferrer" className="text-accent hover:underline">{v.replace(/^https?:\/\/(www\.)?/, '')}</a> : v}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
 
           {lostReason !== null && (
             <div className="flex gap-2">
@@ -133,7 +161,7 @@ export function LeadSheet({ lead, onClose }: { lead: Lead | null; onClose: () =>
           )}
 
           {/* Follow-up */}
-          {l.stage !== 'won' && l.stage !== 'lost' && (
+          {isOpen(l.stage) && (
             <div className="rounded-xl border border-line p-3">
               <div className="flex items-center justify-between gap-2">
                 <div>
@@ -142,7 +170,7 @@ export function LeadSheet({ lead, onClose }: { lead: Lead | null; onClose: () =>
                 </div>
                 {next && (
                   <Button size="sm" variant="outline" onClick={() => (next === 'won' && !l.client_id ? setConvert(true) : actions.setStage(l, next))}>
-                    {next === 'won' ? <Trophy /> : <ArrowRight />}{next === 'won' ? 'Won it' : `Move to ${STAGES.find((s) => s.id === next)?.label}`}
+                    {next === 'won' ? <Trophy /> : <ArrowRight />}{next === 'won' ? 'Won it' : next === 'replied' ? 'They replied' : `Move to ${STAGES.find((s) => s.id === next)?.label}`}
                   </Button>
                 )}
               </div>
@@ -161,11 +189,10 @@ export function LeadSheet({ lead, onClose }: { lead: Lead | null; onClose: () =>
           {l.lost_reason && l.stage === 'lost' && <p className="text-sm text-muted">Lost: {l.lost_reason}</p>}
 
           {/* Contact */}
-          {(l.email || l.phone || l.website) && (
+          {(l.email || l.phone) && (
             <div className="flex flex-wrap gap-2">
               {l.email && <a href={`mailto:${l.email}`}><Badge className="h-7 px-2.5 text-xs"><Mail />{l.email}</Badge></a>}
               {l.phone && <a href={`tel:${l.phone}`}><Badge className="h-7 px-2.5 text-xs"><Phone />{l.phone}</Badge></a>}
-              {l.website && <a href={l.website.startsWith('http') ? l.website : `https://${l.website}`} target="_blank" rel="noreferrer"><Badge className="h-7 px-2.5 text-xs">{l.website.replace(/^https?:\/\//, '')}</Badge></a>}
             </div>
           )}
           {l.notes && <p className="rounded-xl bg-surface-2 p-3 text-sm whitespace-pre-wrap text-muted">{l.notes}</p>}
@@ -199,21 +226,31 @@ export function LeadSheet({ lead, onClose }: { lead: Lead | null; onClose: () =>
 /** Compact row used on the Home page. */
 export function FollowUpRow({ lead, onOpen }: { lead: Lead; onOpen: (l: Lead) => void }) {
   const actions = useLeadActions()
+  const [channels] = useChannels()
+  const nudge = channels.find((c) => c.id === lead.source)?.followUpDays ?? 3
   const overdueDays = lead.next_follow_up ? Math.round((Date.parse(today()) - Date.parse(lead.next_follow_up)) / 864e5) : 0
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5">
       <button onClick={() => onOpen(lead)} className="min-w-0 flex-1 text-left">
         <p className="truncate text-sm font-medium">{lead.name}{lead.company && <span className="font-normal text-muted"> · {lead.company}</span>}</p>
         <p className="text-xs text-muted">
-          <span className="capitalize">{lead.stage}</span>
+          <span>{channelLabel(channels, lead.source)} · {STAGES.find((s) => s.id === lead.stage)?.label}</span>
           {lead.value ? ` · ${money(lead.value, { whole: true })}${lead.value_type === 'monthly' ? '/mo' : ''}` : ''}
           {overdueDays > 0 && <span className="text-bad"> · {overdueDays}d overdue</span>}
         </p>
       </button>
-      <div className="flex gap-1">
-        <Button size="sm" variant="secondary" onClick={() => actions.followedUp(lead, 3)} title="Followed up, next in 3 days"><Check />Done</Button>
-        <Button size="sm" variant="ghost" onClick={() => actions.followedUp(lead, 1, 'Snoozed')} title="Snooze to tomorrow">Tomorrow</Button>
-      </div>
+      {lead.stage === 'sent' ? (
+        <div className="flex gap-1">
+          <Button size="sm" variant="secondary" onClick={() => actions.setStage(lead, 'replied')} title="They replied: move to Replied">Replied</Button>
+          <Button size="sm" variant="ghost" onClick={() => actions.followedUp(lead, nudge, 'Sent a follow-up')} title={`Followed up, check again in ${nudge} days`}>Nudged</Button>
+          <Button size="sm" variant="ghost" className="text-faint" onClick={() => actions.setStage(lead, 'lost', { lost_reason: 'No reply' })} title="No reply: mark lost">Dead</Button>
+        </div>
+      ) : (
+        <div className="flex gap-1">
+          <Button size="sm" variant="secondary" onClick={() => actions.followedUp(lead, 3)} title="Followed up, next in 3 days"><Check />Done</Button>
+          <Button size="sm" variant="ghost" onClick={() => actions.followedUp(lead, 1, 'Snoozed')} title="Snooze to tomorrow">Tomorrow</Button>
+        </div>
+      )}
     </div>
   )
 }

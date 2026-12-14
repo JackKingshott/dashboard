@@ -46,12 +46,31 @@ export const DEFAULT_HABITS = [
   { name: 'Read', type: 'check' as const, target: null, direction: 'at_least' as const, unit: null },
 ]
 
-export interface Channel { id: string; label: string; target: number }
+export type ChannelKind = 'email' | 'upwork' | 'linkedin' | 'other'
+export interface Channel {
+  id: string
+  label: string
+  /** Daily "sent" target */
+  target: number
+  kind?: ChannelKind
+  /** Days after sending to nudge if there's no reply (record channels only) */
+  followUpDays?: number
+}
 export const DEFAULT_CHANNELS: Channel[] = [
-  { id: 'email', label: 'Cold email', target: 50 },
-  { id: 'linkedin', label: 'LinkedIn', target: 20 },
-  { id: 'other', label: 'Calls / Loom / Other', target: 5 },
+  { id: 'email', label: 'Cold email', target: 50, kind: 'email' },
+  { id: 'upwork', label: 'Upwork', target: 5, kind: 'upwork', followUpDays: 3 },
+  { id: 'linkedin', label: 'LinkedIn', target: 20, kind: 'linkedin', followUpDays: 4 },
 ]
+
+export const channelKind = (c: Pick<Channel, 'id' | 'kind'> | undefined): ChannelKind =>
+  c?.kind ?? (c?.id === 'email' || c?.id === 'upwork' || c?.id === 'linkedin' ? c.id : 'other')
+
+/**
+ * 'counter': you tap a number for messages sent; a record starts when someone replies (cold email).
+ * 'records': every message sent is a record (Upwork proposals, LinkedIn DMs).
+ */
+export const channelMode = (c: Pick<Channel, 'id' | 'kind'> | undefined) => (channelKind(c) === 'email' ? 'counter' : 'records')
+
 
 /** Normalise a bank spending category so "Bills & Services" matches BILLS_AND_SERVICES. */
 export const normCat = (s: string) => s.toUpperCase().replace(/\bAND\b|&/g, '').replace(/[^A-Z]/g, '')

@@ -1,5 +1,5 @@
 export type Scope = 'business' | 'personal'
-export type Stage = 'lead' | 'call' | 'proposal' | 'won' | 'lost'
+export type Stage = 'sent' | 'replied' | 'call' | 'proposal' | 'won' | 'lost'
 
 interface Base {
   id: string
@@ -45,6 +45,15 @@ export interface Lead extends Base {
   lost_reason: string | null
   notes: string | null
   client_id: string | null
+  campaign?: string | null
+  template?: string | null
+  message_type?: string | null
+  connects?: number | null
+  sent_at?: string | null
+  replied_at?: string | null
+  call_at?: string | null
+  proposal_at?: string | null
+  closed_at?: string | null
   stage_changed_at: string
   updated_at?: string
 }

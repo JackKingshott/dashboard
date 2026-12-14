@@ -1,38 +1,41 @@
 'use client'
 
 import { useRef, useState } from 'react'
-import { Badge, Stepper } from '@/components/ui'
+import { MessageSquareReply, Plus } from 'lucide-react'
+import { Button, Dialog, Stepper } from '@/components/ui'
+import { LeadForm } from '@/components/forms/crm-forms'
 import { useMutate, useRows } from '@/lib/db/hooks'
-import type { OutreachLog } from '@/lib/db/types'
-import { useChannels } from '@/lib/settings'
+import type { Stage } from '@/lib/db/types'
+import { channelKind, channelMode, useChannels } from '@/lib/settings'
+import type { Channel } from '@/lib/finance/defaults'
+import { cn } from '@/lib/utils'
 
-type Counts = Pick<OutreachLog, 'sent' | 'replies' | 'calls_booked'>
-const ZERO: Counts = { sent: 0, replies: 0, calls_booked: 0 }
-const FIELDS = [['sent', 'Sent'], ['replies', 'Replies'], ['calls_booked', 'Calls']] as const
+const addLabel = (c: Channel) => (channelKind(c) === 'upwork' ? 'Proposal' : channelKind(c) === 'linkedin' ? 'Message' : 'Sent')
 
-/** Tap-to-count outreach for one day. Saves itself half a second after you stop tapping. */
-export function OutreachLogger({ date, compact }: { date: string; compact?: boolean }) {
-  const [channels] = useChannels()
+/**
+ * Today's outreach, per channel.
+ * Cold email: tap the sent counter; log a reply when one lands.
+ * Upwork / LinkedIn: each proposal or DM is a record, added in a couple of seconds.
+ */
+export function OutreachLogger({ date, compact, only }: { date: string; compact?: boolean; only?: string }) {
+  const [all] = useChannels()
+  const channels = only ? all.filter((c) => c.id === only) : all
   const { data: logs } = useRows('outreach_logs', { filters: [{ col: 'date', op: 'eq', value: date }] })
+  const { data: leads } = useRows('leads')
   const m = useMutate('outreach_logs')
-  // Local taps win until they've been saved; then the stored numbers show.
-  const [drafts, setDrafts] = useState<Record<string, Counts>>({})
+  const [drafts, setDrafts] = useState<Record<string, number>>({})
   const timers = useRef<Record<string, ReturnType<typeof setTimeout>>>({})
+  const [adding, setAdding] = useState<{ channel: string; stage: Stage } | null>(null)
 
-  const valueOf = (ch: string): Counts => {
-    if (drafts[ch]) return drafts[ch]
-    const l = logs.find((x) => x.channel === ch)
-    return l ? { sent: l.sent, replies: l.replies, calls_booked: l.calls_booked } : ZERO
-  }
-
-  const set = (ch: string, k: keyof Counts, v: number) => {
-    const next = { ...valueOf(ch), [k]: v }
-    setDrafts((p) => ({ ...p, [ch]: next }))
+  const counter = (ch: string) => drafts[ch] ?? logs.find((x) => x.channel === ch)?.sent ?? 0
+  const setCounter = (ch: string, v: number) => {
+    setDrafts((p) => ({ ...p, [ch]: v }))
     clearTimeout(timers.current[ch])
     timers.current[ch] = setTimeout(async () => {
-      await m.upsert({ date, channel: ch, ...next }, 'user_id,date,channel')
+      const prev = logs.find((x) => x.channel === ch)
+      await m.upsert({ date, channel: ch, sent: v, replies: prev?.replies ?? 0, calls_booked: prev?.calls_booked ?? 0 }, 'user_id,date,channel')
       setDrafts((p) => {
-        if (p[ch] !== next) return p
+        if (p[ch] !== v) return p
         const rest = { ...p }
         delete rest[ch]
         return rest
@@ -40,53 +43,47 @@ export function OutreachLogger({ date, compact }: { date: string; compact?: bool
     }, 500)
   }
 
-  if (compact) {
-    return (
-      <div className="flex flex-col gap-2.5">
+  return (
+    <>
+      <div className={cn('flex flex-col', compact ? 'gap-2.5' : 'gap-3')}>
         {channels.map((c) => {
-          const v = valueOf(c.id)
+          const mode = channelMode(c)
+          const mine = leads.filter((l) => l.source === c.id)
+          const sent = mode === 'counter' ? counter(c.id) : mine.filter((l) => l.sent_at === date).length
+          const replies = mine.filter((l) => l.replied_at === date).length
+          const calls = mine.filter((l) => l.call_at === date).length
           return (
-            <div key={c.id}>
-              <div className="mb-1 flex items-baseline justify-between gap-2">
-                <p className="truncate text-[13px] font-medium">{c.label}</p>
-                {c.target > 0 && <p className={`num text-[11px] ${v.sent >= c.target ? 'text-good' : 'text-faint'}`}>{v.sent}/{c.target} sent</p>}
-              </div>
-              <div className="grid grid-cols-3 gap-1.5">
-                {FIELDS.map(([k, l]) => (
-                  <div key={k} className="flex flex-col gap-0.5">
-                    <Stepper size="sm" value={v[k]} onChange={(n) => set(c.id, k, n)} label={`${c.label} ${l}`} />
-                    <span className="text-center text-[10px] text-faint">{l}</span>
-                  </div>
-                ))}
+            <div key={c.id} className={cn(!compact && 'rounded-xl border border-line bg-surface p-3')}>
+              <div className="flex items-center gap-2">
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[13px] font-medium">{c.label}</p>
+                  <p className="num text-[11px] text-faint">
+                    <span className={cn(c.target && sent >= c.target && 'text-good')}>{sent}{c.target ? `/${c.target}` : ''} sent</span>
+                    {replies > 0 && ` · ${replies} repl${replies > 1 ? 'ies' : 'y'}`}{calls > 0 && ` · ${calls} call${calls > 1 ? 's' : ''}`}
+                  </p>
+                </div>
+                {mode === 'counter' ? (
+                  <>
+                    <div className="w-28"><Stepper size="sm" value={sent} onChange={(n) => setCounter(c.id, n)} label={`${c.label} Sent`} /></div>
+                    <Button size="sm" variant="secondary" className="h-8" onClick={() => setAdding({ channel: c.id, stage: 'replied' })} title="Someone replied: add them">
+                      <MessageSquareReply />Reply
+                    </Button>
+                  </>
+                ) : (
+                  <Button size="sm" variant="secondary" className="h-8" onClick={() => setAdding({ channel: c.id, stage: 'sent' })} aria-label={`Add ${addLabel(c)} on ${c.label}`}>
+                    <Plus />{addLabel(c)}
+                  </Button>
+                )}
               </div>
             </div>
           )
         })}
       </div>
-    )
-  }
-
-  return (
-    <div className="flex flex-col gap-3">
-      {channels.map((c) => {
-        const v = valueOf(c.id)
-        return (
-          <div key={c.id} className="rounded-xl border border-line bg-surface p-4">
-            <div className="mb-3 flex items-center justify-between gap-2">
-              <p className="font-medium">{c.label}</p>
-              {c.target > 0 && <Badge tone={v.sent >= c.target ? 'good' : 'neutral'} className="num">{v.sent}/{c.target} sent</Badge>}
-            </div>
-            <div className="grid grid-cols-3 gap-2 max-sm:grid-cols-1">
-              {FIELDS.map(([k, l]) => (
-                <div key={k} className="flex items-center justify-between gap-2 sm:flex-col sm:items-start">
-                  <span className="text-xs text-muted">{l}</span>
-                  <Stepper value={v[k]} onChange={(n) => set(c.id, k, n)} label={`${c.label} ${l}`} />
-                </div>
-              ))}
-            </div>
-          </div>
-        )
-      })}
-    </div>
+      <Dialog open={!!adding} onOpenChange={(o) => !o && setAdding(null)}
+        title={adding ? (adding.stage === 'replied' ? `New reply · ${all.find((c) => c.id === adding.channel)?.label}` : `${addLabel(all.find((c) => c.id === adding.channel)!)} sent · ${all.find((c) => c.id === adding.channel)?.label}`) : ''}
+        description={adding?.stage === 'sent' ? 'Saves and clears for the next one. Press Enter to save.' : undefined}>
+        {adding && <LeadForm key={adding.channel + adding.stage} channel={adding.channel} stage={adding.stage} another={adding.stage === 'sent'} onDone={() => setAdding(null)} />}
+      </Dialog>
+    </>
   )
 }

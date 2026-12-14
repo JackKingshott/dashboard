@@ -9,9 +9,9 @@ The daily HQ for Scale Storm: CRM, outreach, business and personal finance, and 
 | | |
 |---|---|
 | **Home (the command centre)** | Every key number for business and personal in one strip (MRR, cash collected, profit, tax to set aside, personal spend, left over, net worth, pipeline). Log today's habits, outreach and money inline. Follow-ups, tasks and calls due. Goals, the 7-day habit grid, pipeline, clients, budgets, savings and upcoming bills. Tap **Close the day** to keep your streak. |
-| **Pipeline** | Drag-and-drop board (Lead → Call → Proposal → Won/Lost), follow-up dates, activity log, one click from Won to client |
+| **Pipeline** | Everyone who's replied, across all channels (Replied → Call booked → Proposal → Won/Lost), follow-up dates, activity log, one click from Won to client |
 | **Clients** | Retainer, project and hourly billing, MRR, health, renewal warnings, deliverables, notes and call log, payments received |
-| **Outreach** | Per-channel daily counters (email, LinkedIn, calls/Loom), reply and call rates, funnel, 90-day trends |
+| **Outreach** | A CRM per channel (Cold email, Upwork, LinkedIn): Sent → Replied → Call booked → Proposal → Won/Lost boards. Upwork proposals and LinkedIn DMs are logged one by one, with "no reply" nudges; cold email is a sent counter plus a record per reply. Reply, call and close rates per channel; Connects per win; replies by campaign, template and message type. |
 | **Finance** | Business and personal: quick add, Starling CSV import or API sync, auto-categorising rules, 12-month charts, cash by client, UK tax set-aside estimate, budgets, subscriptions, savings goals, net worth |
 | **Goals & habits** | Targets that track themselves (MRR, cash, outreach…), plus habits such as wake-up time with streaks and a 28-day grid |
 | **Tasks / Meetings** | One task list for to-dos and client deliverables; meetings linked to leads and clients, plus Google Calendar |

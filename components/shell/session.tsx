@@ -25,15 +25,20 @@ export function useSession() {
 }
 
 const DEMO_FLAG = 'ss:demo:seeded'
+/** Bump when the demo data's shape changes; old demo data is replaced. */
+const DEMO_VERSION = '2'
 
 // Shared across re-mounts so first-run setup can never run twice.
 let boot: Promise<Session | null> | null = null
 function loadSession() {
   boot ??= (async (): Promise<Session | null> => {
     if (!isCloud) {
+      if (localStorage.getItem(DEMO_FLAG) && localStorage.getItem(DEMO_FLAG) !== DEMO_VERSION && localStorage.getItem(DEMO_FLAG) !== 'empty') {
+        Object.keys(localStorage).filter((k) => k.startsWith('ss:demo:') && k !== 'ss:demo:name').forEach((k) => localStorage.removeItem(k))
+      }
       if (!localStorage.getItem(DEMO_FLAG)) {
         await seedDemo(getDb())
-        localStorage.setItem(DEMO_FLAG, '1')
+        localStorage.setItem(DEMO_FLAG, DEMO_VERSION)
       } else await ensureDefaults(getDb())
       const name = localStorage.getItem('ss:demo:name') ?? ''
       return { mode: 'demo', userId: 'demo', email: null, name, role: 'owner', isOwner: true }

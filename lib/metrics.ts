@@ -2,6 +2,7 @@ import { format, parseISO, subMonths, startOfMonth } from 'date-fns'
 import type { Category, Checkin, Client, Habit, HabitLog, Lead, OutreachLog, Transaction } from '@/lib/db/types'
 import { sum } from './money'
 import { addDaysIso, iso, today } from './dates'
+import { OPEN_STAGES, PIPELINE_STAGES } from './outreach'
 
 // ─── Clients & pipeline ─────────────────────────────────────────────
 export const activeRetainers = (clients: Client[]) =>
@@ -9,11 +10,11 @@ export const activeRetainers = (clients: Client[]) =>
 
 export const mrr = (clients: Client[]) => sum(activeRetainers(clients).map((c) => c.monthly_fee))
 
-export const OPEN_STAGES = ['lead', 'call', 'proposal'] as const
-export const STAGE_WEIGHT: Record<string, number> = { lead: 0.1, call: 0.3, proposal: 0.6 }
+export const STAGE_WEIGHT: Record<string, number> = { replied: 0.1, call: 0.3, proposal: 0.6 }
 
+/** Value of deals where someone has engaged (replied, call, proposal). */
 export function pipeline(leads: Lead[]) {
-  const open = leads.filter((l) => (OPEN_STAGES as readonly string[]).includes(l.stage))
+  const open = leads.filter((l) => PIPELINE_STAGES.includes(l.stage))
   return {
     count: open.length,
     monthly: sum(open.filter((l) => l.value_type === 'monthly').map((l) => l.value)),
@@ -24,7 +25,7 @@ export function pipeline(leads: Lead[]) {
 
 export const followUpsDue = (leads: Lead[], on = today()) =>
   leads
-    .filter((l) => (OPEN_STAGES as readonly string[]).includes(l.stage) && l.next_follow_up && l.next_follow_up <= on)
+    .filter((l) => OPEN_STAGES.includes(l.stage) && l.next_follow_up && l.next_follow_up <= on)
     .sort((a, b) => (a.next_follow_up! < b.next_follow_up! ? -1 : 1))
 
 // ─── Money ──────────────────────────────────────────────────────────

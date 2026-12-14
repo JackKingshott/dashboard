@@ -7,84 +7,155 @@ import { useMutate, useRows } from '@/lib/db/hooks'
 import type { Client, Lead, Meeting, Stage, Task } from '@/lib/db/types'
 import { parseMoney } from '@/lib/money'
 import { addDaysIso, today } from '@/lib/dates'
-import { useChannels } from '@/lib/settings'
+import { channelKind, channelMode, useChannels } from '@/lib/settings'
+import { MESSAGE_TYPES, STAGES, stageStamps } from '@/lib/outreach'
 import { cn } from '@/lib/utils'
 
-export const STAGES: { id: Stage; label: string }[] = [
-  { id: 'lead', label: 'Lead' },
-  { id: 'call', label: 'Call' },
-  { id: 'proposal', label: 'Proposal' },
-  { id: 'won', label: 'Won' },
-  { id: 'lost', label: 'Lost' },
-]
+export { STAGES } from '@/lib/outreach'
 
-// ─── Lead ───────────────────────────────────────────────────────────
-export function LeadForm({ initial, onDone }: { initial?: Lead; onDone?: (l?: Lead) => void }) {
+const LAST_CHANNEL = 'ss:last-channel'
+
+// ─── Prospect / lead ────────────────────────────────────────────────
+/**
+ * One form for every channel. Fields change with the channel:
+ * Upwork = job, client, link, bid, Connects · LinkedIn = person, profile, message type ·
+ * Email = person, campaign, template.
+ */
+export function LeadForm({ initial, channel: fixedChannel, stage: initialStage, onDone, another }: {
+  initial?: Lead; channel?: string; stage?: Stage; onDone?: (l?: Lead) => void; another?: boolean
+}) {
   const [channels] = useChannels()
+  const { data: leads } = useRows('leads')
   const m = useMutate('leads')
-  const [f, setF] = useState({
-    name: initial?.name ?? '', company: initial?.company ?? '', email: initial?.email ?? '', phone: initial?.phone ?? '',
-    website: initial?.website ?? '', source: initial?.source ?? channels[0]?.id ?? 'email', stage: initial?.stage ?? ('lead' as Stage),
-    value: initial?.value != null ? String(initial.value) : '', value_type: initial?.value_type ?? ('monthly' as const),
-    next_follow_up: initial?.next_follow_up ?? addDaysIso(today(), 2), notes: initial?.notes ?? '',
-  })
-  const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((p) => ({ ...p, [k]: v }))
+  const [source, setSource] = useState<string>(() => initial?.source ?? fixedChannel ?? (typeof window !== 'undefined' ? localStorage.getItem(LAST_CHANNEL) : null) ?? channels[0]?.id ?? 'email')
+  const ch = channels.find((c) => c.id === source)
+  const kind = channelKind(ch ?? { id: source })
+  const first: Stage = channelMode(ch ?? { id: source }) === 'counter' ? 'replied' : 'sent'
+  const defaultFu = (st: Stage) => addDaysIso(today(), st === 'sent' ? ch?.followUpDays ?? 3 : 2)
 
-  const save = async () => {
-    if (!f.name.trim()) { toast.error('Add a name'); return }
+  const blank = (st: Stage) => ({
+    name: '', company: '', email: '', phone: '', website: '', value: '', value_type: (kind === 'upwork' ? 'one_off' : 'monthly') as 'monthly' | 'one_off',
+    next_follow_up: defaultFu(st), notes: '', campaign: '', template: '', message_type: kind === 'linkedin' ? 'dm' : '', connects: '',
+  })
+  const [stage, setStage] = useState<Stage>(initial?.stage ?? initialStage ?? first)
+  const [f, setF] = useState(() => initial ? {
+    name: initial.name, company: initial.company ?? '', email: initial.email ?? '', phone: initial.phone ?? '', website: initial.website ?? '',
+    value: initial.value != null ? String(initial.value) : '', value_type: initial.value_type, next_follow_up: initial.next_follow_up ?? '',
+    notes: initial.notes ?? '', campaign: initial.campaign ?? '', template: initial.template ?? '', message_type: initial.message_type ?? '',
+    connects: initial.connects != null ? String(initial.connects) : '',
+  } : blank(stage))
+  const [more, setMore] = useState(!!initial)
+  const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((p) => ({ ...p, [k]: v }))
+  const past = (field: 'campaign' | 'template') => [...new Set(leads.filter((l) => l.source === source).map((l) => l[field]).filter(Boolean))] as string[]
+
+  const save = async (again = false) => {
+    if (!f.name.trim()) { toast.error(kind === 'upwork' ? 'Add the job title' : 'Add a name'); return }
     const row = {
       name: f.name.trim(), company: f.company.trim() || null, email: f.email.trim() || null, phone: f.phone.trim() || null,
-      website: f.website.trim() || null, source: f.source, stage: f.stage, value: parseMoney(f.value), value_type: f.value_type,
-      next_follow_up: f.next_follow_up || null, notes: f.notes.trim() || null,
+      website: f.website.trim() || null, source, stage, value: parseMoney(f.value), value_type: f.value_type,
+      next_follow_up: stage === 'won' || stage === 'lost' ? null : f.next_follow_up || null, notes: f.notes.trim() || null,
+      campaign: f.campaign.trim() || null, template: f.template.trim() || null, message_type: f.message_type || null,
+      connects: f.connects ? parseInt(f.connects) || null : null,
     }
+    localStorage.setItem(LAST_CHANNEL, source)
     if (initial) {
-      await m.update(initial.id, { ...row, ...(row.stage !== initial.stage ? { stage_changed_at: new Date().toISOString() } : {}) })
+      const changed = stage !== initial.stage
+      await m.update(initial.id, { ...row, ...(changed ? { stage_changed_at: new Date().toISOString(), ...stageStamps(initial, stage, today(), first) } : {}) })
       onDone?.()
     } else {
-      const [l] = await m.insert({ ...row, lost_reason: null, client_id: null, stage_changed_at: new Date().toISOString() })
-      toast.success('Lead added')
-      onDone?.(l)
+      const [l] = await m.insert({ ...row, lost_reason: null, client_id: null, stage_changed_at: new Date().toISOString(), ...stageStamps(null, stage, today(), first) })
+      toast.success(stage === 'sent' ? `Logged ${kind === 'upwork' ? 'proposal' : 'message'}` : 'Added')
+      if (again) { setF(blank(stage)); (document.getElementById('prospect-name') as HTMLInputElement | null)?.focus() }
+      else onDone?.(l)
     }
   }
 
+  const label = {
+    name: kind === 'upwork' ? 'Job title' : 'Name',
+    company: kind === 'upwork' ? 'Client (optional)' : 'Company',
+    website: kind === 'upwork' ? 'Job link' : kind === 'linkedin' ? 'LinkedIn profile' : 'Website',
+    value: kind === 'upwork' ? 'Your bid' : 'Deal value',
+  }
+
   return (
-    <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); save() }}>
-      <div className="grid grid-cols-2 gap-3">
-        <Field label="Name"><Input autoFocus={!initial} value={f.name} onChange={(e) => set('name', e.target.value)} placeholder="Jane Smith" /></Field>
-        <Field label="Company"><Input value={f.company} onChange={(e) => set('company', e.target.value)} placeholder="Acme Ltd" /></Field>
-      </div>
-      <div>
-        <span className="mb-1.5 block text-xs font-medium text-muted">Came from</span>
-        <Segmented size="sm" value={f.source} onChange={(v) => set('source', v)} options={channels.map((c) => ({ value: c.id, label: c.label }))} className="flex w-full" />
-      </div>
+    <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); save(!!another && !initial) }}>
+      {!fixedChannel && (
+        <Segmented size="sm" value={source} onChange={(v) => { setSource(v); const c = channels.find((x) => x.id === v); const st = channelMode(c) === 'counter' && stage === 'sent' ? 'replied' : stage; setStage(st) }}
+          options={channels.map((c) => ({ value: c.id, label: c.label }))} className="flex w-full" />
+      )}
       <div>
         <span className="mb-1.5 block text-xs font-medium text-muted">Stage</span>
-        <Segmented size="sm" value={f.stage} onChange={(v) => set('stage', v)} options={STAGES.map((s) => ({ value: s.id, label: s.label }))} className="flex w-full" />
+        <Segmented size="sm" value={stage} onChange={(v) => { setStage(v); if (!initial) set('next_follow_up', defaultFu(v)) }} className="flex w-full"
+          options={STAGES.filter((x) => x.id !== 'sent' || first === 'sent').map((x) => ({ value: x.id, label: x.short }))} />
       </div>
       <div className="grid grid-cols-2 gap-3">
-        <Field label="Deal value"><MoneyInput value={f.value} onChange={(v) => set('value', v)} /></Field>
-        <Field label="Per">
-          <Select value={f.value_type} onChange={(e) => set('value_type', e.target.value as 'monthly' | 'one_off')}>
-            <option value="monthly">Month (retainer)</option>
-            <option value="one_off">One-off</option>
-          </Select>
-        </Field>
+        <Field label={label.name}><Input id="prospect-name" autoFocus={!initial} value={f.name} onChange={(e) => set('name', e.target.value)} placeholder={kind === 'upwork' ? 'Shopify store build' : 'Jane Smith'} /></Field>
+        <Field label={label.company}><Input value={f.company} onChange={(e) => set('company', e.target.value)} /></Field>
       </div>
-      <Field label="Next follow-up">
-        <div className="flex flex-wrap gap-1.5">
-          <Input type="date" value={f.next_follow_up} onChange={(e) => set('next_follow_up', e.target.value)} className="w-40" />
-          {[['Tomorrow', 1], ['3 days', 3], ['1 week', 7]].map(([l, n]) => (
-            <Button key={l} size="sm" variant="ghost" className="h-9" onClick={() => set('next_follow_up', addDaysIso(today(), n as number))}>{l}</Button>
-          ))}
+
+      {kind === 'upwork' && (
+        <div className="grid grid-cols-[1.4fr_1fr_0.8fr] gap-3">
+          <Field label={label.website}><Input value={f.website} onChange={(e) => set('website', e.target.value)} placeholder="upwork.com/jobs/…" /></Field>
+          <Field label={label.value}><MoneyInput value={f.value} onChange={(v) => set('value', v)} /></Field>
+          <Field label="Connects"><Input inputMode="numeric" value={f.connects} onChange={(e) => set('connects', e.target.value.replace(/\D/g, ''))} placeholder="16" /></Field>
         </div>
-      </Field>
-      <div className="grid grid-cols-2 gap-3">
-        <Field label="Email"><Input type="email" value={f.email} onChange={(e) => set('email', e.target.value)} /></Field>
-        <Field label="Phone"><Input type="tel" value={f.phone} onChange={(e) => set('phone', e.target.value)} /></Field>
+      )}
+      {kind === 'linkedin' && (
+        <>
+          <Field label={label.website}><Input value={f.website} onChange={(e) => set('website', e.target.value)} placeholder="linkedin.com/in/…" /></Field>
+          <div className="flex flex-wrap gap-1.5">
+            {MESSAGE_TYPES.map((t) => (
+              <button key={t.id} type="button" onClick={() => set('message_type', t.id)}
+                className={cn('h-8 rounded-lg border px-2.5 text-[13px]', f.message_type === t.id ? 'border-accent bg-accent-soft' : 'border-line text-muted hover:text-fg')}>{t.label}</button>
+            ))}
+          </div>
+        </>
+      )}
+      {kind === 'email' && (
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Campaign / sequence"><Input value={f.campaign} onChange={(e) => set('campaign', e.target.value)} list="dl-campaign" placeholder="Dentists Q1" /></Field>
+          <Field label="Template / angle"><Input value={f.template} onChange={(e) => set('template', e.target.value)} list="dl-template" placeholder="Case study v2" /></Field>
+          <datalist id="dl-campaign">{past('campaign').map((x) => <option key={x} value={x} />)}</datalist>
+          <datalist id="dl-template">{past('template').map((x) => <option key={x} value={x} />)}</datalist>
+        </div>
+      )}
+
+      {stage !== 'won' && stage !== 'lost' && (
+        <Field label={stage === 'sent' ? 'Nudge me if no reply by' : 'Next follow-up'}>
+          <div className="flex flex-wrap gap-1.5">
+            <Input type="date" value={f.next_follow_up} onChange={(e) => set('next_follow_up', e.target.value)} className="w-40" />
+            {[['Tomorrow', 1], ['3 days', 3], ['1 week', 7]].map(([l, n]) => (
+              <Button key={l} size="sm" variant="ghost" className="h-9" onClick={() => set('next_follow_up', addDaysIso(today(), n as number))}>{l}</Button>
+            ))}
+          </div>
+        </Field>
+      )}
+
+      {!more && <button type="button" onClick={() => setMore(true)} className="self-start text-xs text-muted hover:text-fg">+ More details (contact, value, notes)</button>}
+      {more && (
+        <>
+          {kind !== 'upwork' && (
+            <div className="grid grid-cols-2 gap-3">
+              <Field label={label.value}><MoneyInput value={f.value} onChange={(v) => set('value', v)} /></Field>
+              <Field label="Per">
+                <Select value={f.value_type} onChange={(e) => set('value_type', e.target.value as 'monthly' | 'one_off')}>
+                  <option value="monthly">Month (retainer)</option><option value="one_off">One-off</option>
+                </Select>
+              </Field>
+            </div>
+          )}
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Email"><Input type="email" value={f.email} onChange={(e) => set('email', e.target.value)} /></Field>
+            <Field label="Phone"><Input type="tel" value={f.phone} onChange={(e) => set('phone', e.target.value)} /></Field>
+          </div>
+          {kind === 'email' || kind === 'other' ? <Field label={label.website}><Input value={f.website} onChange={(e) => set('website', e.target.value)} placeholder="https://" /></Field> : null}
+          <Field label="Notes"><Textarea value={f.notes} onChange={(e) => set('notes', e.target.value)} placeholder="What do they need? Budget? Objections?" /></Field>
+        </>
+      )}
+      <div className="flex justify-end gap-2">
+        {another && !initial && <Button variant="ghost" onClick={() => { save(false) }}>Save & close</Button>}
+        <Button type="submit" variant="primary">{initial ? 'Save changes' : another ? 'Save & add next' : 'Add'}</Button>
       </div>
-      <Field label="Website / LinkedIn"><Input value={f.website} onChange={(e) => set('website', e.target.value)} placeholder="https://" /></Field>
-      <Field label="Notes"><Textarea value={f.notes} onChange={(e) => set('notes', e.target.value)} placeholder="What do they need? Budget? Objections?" /></Field>
-      <div className="flex justify-end"><Button type="submit" variant="primary">{initial ? 'Save changes' : 'Add lead'}</Button></div>
     </form>
   )
 }
