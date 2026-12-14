@@ -206,7 +206,7 @@ export default function GoalsPage() {
 
       <section className="grid gap-6 lg:grid-cols-[1fr_360px]">
         <Card>
-          <CardHeader title="Habits" sub="Logged in your daily check-in. Green = hit, red = missed."
+          <CardHeader title="Habits" sub="Logged on your Home page each day. Green = hit, red = missed."
             action={<Button size="sm" variant="ghost" onClick={() => setHabitForm('new')}><Plus />Add</Button>} />
           <div className="divide-y divide-line">
             {habits.length ? habits.map((h) => <HabitRow key={h.id} h={h} onEdit={() => setHabitForm(h)} />)
@@ -214,7 +214,7 @@ export default function GoalsPage() {
           </div>
         </Card>
         <Card className="h-fit">
-          <CardHeader title="Log today" sub="Same as the check-in, if you’re here anyway" />
+          <CardHeader title="Log today" sub="Same as on Home, if you’re here anyway" />
           <div className="flex flex-col gap-2 px-4 pb-4">
             {habits.filter((h) => h.active).map((h) => <HabitInput key={h.id} habit={h} date={today()} />)}
           </div>

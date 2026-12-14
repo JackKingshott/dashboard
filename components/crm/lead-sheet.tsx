@@ -196,7 +196,7 @@ export function LeadSheet({ lead, onClose }: { lead: Lead | null; onClose: () =>
   )
 }
 
-/** Compact row used on Today and in the Check-in. */
+/** Compact row used on the Home page. */
 export function FollowUpRow({ lead, onOpen }: { lead: Lead; onOpen: (l: Lead) => void }) {
   const actions = useLeadActions()
   const overdueDays = lead.next_follow_up ? Math.round((Date.parse(today()) - Date.parse(lead.next_follow_up)) / 864e5) : 0

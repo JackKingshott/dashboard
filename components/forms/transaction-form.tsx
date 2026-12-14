@@ -12,7 +12,7 @@ import { cn } from '@/lib/utils'
 
 const LAST_SCOPE = 'ss:last-scope'
 
-/** The 3-second money entry. Used by Quick add, the Check-in and the Finance page. */
+/** The 3-second money entry. Used by Quick add and the Finance page. */
 export function TransactionForm({ initial, scope: fixedScope, onDone, compact, defaultDate }: {
   initial?: Transaction; scope?: Scope; defaultDate?: string; onDone?: (t?: Transaction) => void; compact?: boolean
 }) {

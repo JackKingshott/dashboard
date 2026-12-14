@@ -6,7 +6,7 @@ import { usePathname, useRouter } from 'next/navigation'
 import { useTheme } from 'next-themes'
 import {
   CalendarDays, CheckSquare, ChevronRight, Home, KanbanSquare, LogOut, Menu, Moon, Plus, Send, Settings, Sun,
-  Target, Users, Wallet, Zap,
+  Target, Users, Wallet,
 } from 'lucide-react'
 import { Badge, Button, Dialog, Kbd, Segmented } from '@/components/ui'
 import { TransactionForm } from '@/components/forms/transaction-form'
@@ -25,8 +25,7 @@ export const useQuickAdd = () => useContext(QuickCtx)
 interface NavItem { href: string; label: string; icon: React.ComponentType<{ className?: string }>; owner?: boolean }
 const NAV: NavItem[][] = [
   [
-    { href: '/', label: 'Today', icon: Home },
-    { href: '/check-in', label: 'Daily check-in', icon: Zap },
+    { href: '/', label: 'Home', icon: Home },
   ],
   [
     { href: '/pipeline', label: 'Pipeline', icon: KanbanSquare },
@@ -84,7 +83,7 @@ function Sidebar({ onQuick }: { onQuick: () => void }) {
                 )}>
                 <n.icon className="size-4" />
                 <span className="flex-1">{n.label}</span>
-                {n.href === '/check-in' && <CheckinBadge />}
+                {n.href === '/' && <CheckinBadge />}
               </Link>
             ))}
           </div>
@@ -108,9 +107,9 @@ function MobileNav({ onQuick }: { onQuick: () => void }) {
   const s = useSession()
   const [more, setMore] = useState(false)
   const tabs = [
-    { href: '/', label: 'Today', icon: Home },
+    { href: '/', label: 'Home', icon: Home },
     { href: '/pipeline', label: 'Pipeline', icon: KanbanSquare },
-    { href: '/check-in', label: 'Check-in', icon: Zap, center: true },
+    { href: '#quick', label: 'Add', icon: Plus, center: true },
     s.isOwner ? { href: '/finance', label: 'Finance', icon: Wallet } : { href: '/tasks', label: 'Tasks', icon: CheckSquare },
   ]
   const rest = NAV.flat().filter((n) => (!n.owner || s.isOwner) && !tabs.some((t) => t.href === n.href))
@@ -120,16 +119,17 @@ function MobileNav({ onQuick }: { onQuick: () => void }) {
         <Link href="/"><Wordmark /></Link>
         <div className="flex items-center gap-1">
           <ThemeToggle />
-          <Button variant="primary" size="icon-sm" aria-label="Quick add" onClick={onQuick}><Plus /></Button>
         </div>
       </header>
       <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-line bg-bg/90 backdrop-blur-xl lg:hidden">
         <div className="grid h-16 grid-cols-5">
-          {tabs.map((t) => (
+          {tabs.map((t) => t.center ? (
+            <button key={t.href} onClick={onQuick} aria-label="Quick add" className="flex items-center justify-center">
+              <span className="-mt-1 flex size-11 items-center justify-center rounded-2xl bg-accent text-white shadow-lg shadow-accent/30"><t.icon className="size-5" /></span>
+            </button>
+          ) : (
             <Link key={t.href} href={t.href} className={cn('flex flex-col items-center justify-center gap-1 text-[10px] font-medium', isActive(path, t.href) ? 'text-fg' : 'text-faint')}>
-              {t.center ? (
-                <span className="-mt-1 flex size-11 items-center justify-center rounded-2xl bg-accent text-white shadow-lg shadow-accent/30"><t.icon className="size-5" /></span>
-              ) : (<><t.icon className="size-5" />{t.label}</>)}
+              <t.icon className="size-5" />{t.label}
             </Link>
           ))}
           <button onClick={() => setMore(true)} className="flex flex-col items-center justify-center gap-1 text-[10px] font-medium text-faint">
@@ -183,7 +183,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       if (e.metaKey || e.ctrlKey || e.altKey || t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName)) return
       if (document.querySelector('[role="dialog"]')) return
       if (e.key === 'n' || e.key === 'N') { e.preventDefault(); openQuick() }
-      if (e.key === 'c') router.push('/check-in')
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -199,7 +198,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <b className="text-fg">Demo mode</b>: sample data, saved only in this browser. Follow <b className="text-fg">SETUP.md</b> to connect your database.
           </div>
         )}
-        <div className="mx-auto w-full max-w-6xl px-4 py-6 md:px-8 md:py-8">{children}</div>
+        <div className="mx-auto w-full max-w-7xl px-4 py-5 md:px-8 md:py-7">{children}</div>
       </main>
       <QuickAdd open={quick.open} kind={quick.kind} setKind={(k) => setQuick({ open: true, kind: k })} onClose={() => setQuick((q) => ({ ...q, open: false }))} />
     </QuickCtx.Provider>
