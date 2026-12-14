@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { format, parseISO, subMonths } from 'date-fns'
 import {
   AlertTriangle, ArrowUpRight, Briefcase, CalendarDays, Check, CheckCircle2, Circle, Flame, KanbanSquare, PiggyBank, Plus,
-  Send, Sparkles, Sunrise, Target, User, Wallet,
+  Pin, Send, Sparkles, Sunrise, Target, User, Wallet,
 } from 'lucide-react'
 import { Button, Card, Empty, Input, Progress } from '@/components/ui'
 import { InOutChart } from '@/components/charts'
@@ -14,6 +14,7 @@ import { TaskRow } from '@/components/task-row'
 import { HabitInput } from '@/components/habit-input'
 import { OutreachLogger } from '@/components/outreach-logger'
 import { MoneyToday } from '@/components/home/money-today'
+import { noteSnippet, noteTitle } from '@/components/notes'
 import { useSession } from '@/components/shell/session'
 import { useMutate, useRows } from '@/lib/db/hooks'
 import type { Lead } from '@/lib/db/types'
@@ -92,6 +93,8 @@ export default function HomePage() {
   const { data: habitLogs } = useRows('habit_logs', { filters: [{ col: 'date', op: 'gte', value: lastDays(7)[0] }] })
   const { data: logs } = useRows('outreach_logs', { filters: [{ col: 'date', op: 'gte', value: weekStart() }] })
   const { data: goals } = useRows('goals', { filters: [{ col: 'done', op: 'eq', value: false }] })
+  const { data: notes } = useRows('notes', { order: [{ col: 'updated_at', asc: false }] })
+  const pinned = notes.filter((n) => n.pinned)
   const { data: txs } = useRows('transactions', { order: [{ col: 'date', asc: false }, { col: 'created_at', asc: false }] }, { enabled: s.isOwner })
   const { data: cats } = useRows('categories', { order: [{ col: 'sort' }] }, { enabled: s.isOwner })
   const { data: savings } = useRows('savings_goals', undefined, { enabled: s.isOwner })
@@ -261,7 +264,7 @@ export default function HomePage() {
           ) : <p className="py-1 text-[13px] text-faint">No calls booked</p>}
         </Panel>
 
-        <Panel title="Goals & habits" icon={Target} href="/goals" className="lg:col-span-2 xl:col-span-1">
+        <Panel title="Goals, habits & notes" icon={Target} href="/goals" className="lg:col-span-2 xl:col-span-1">
           {goals.length > 0 && (
             <ul className="flex flex-col gap-3">
               {goals.slice(0, 5).map((g) => {
@@ -295,6 +298,21 @@ export default function HomePage() {
                   </div>
                 ))}
               </div>
+            </>
+          )}
+          {pinned.length > 0 && (
+            <>
+              <Sub right={<Link href="/notes" className="text-[11px] text-faint hover:text-fg">All notes</Link>}>Pinned notes</Sub>
+              <ul className="flex flex-col gap-1">
+                {pinned.slice(0, 4).map((n) => (
+                  <li key={n.id}>
+                    <Link href={`/notes#${n.id}`} className="-mx-1.5 flex items-start gap-2 rounded-md px-1.5 py-1 hover:bg-surface-2">
+                      <Pin className="mt-0.5 size-3 shrink-0 text-accent" />
+                      <span className="min-w-0"><span className="block truncate text-[13px]">{noteTitle(n)}</span><span className="block truncate text-[11px] text-faint">{noteSnippet(n)}</span></span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
             </>
           )}
           {!goals.length && !habits.length && <Empty icon={Target} title="No goals yet" className="py-6" />}

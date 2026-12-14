@@ -26,7 +26,7 @@ export function useSession() {
 
 const DEMO_FLAG = 'ss:demo:seeded'
 /** Bump when the demo data's shape changes; old demo data is replaced. */
-const DEMO_VERSION = '2'
+const DEMO_VERSION = '3'
 
 // Shared across re-mounts so first-run setup can never run twice.
 let boot: Promise<Session | null> | null = null

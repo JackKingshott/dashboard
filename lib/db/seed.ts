@@ -234,6 +234,13 @@ export async function seedDemo(db: Db) {
     { title: 'Peak Fitness: booking page QA', notes: null, due_date: d(addDays(now, 3)), priority: 'normal', done: false, done_at: null, client_id: clients[3].id, lead_id: null },
     { title: 'Write 3 new cold email variants', notes: null, due_date: null, priority: 'low', done: false, done_at: null, client_id: null, lead_id: null },
   ])
+  await db.insert('notes', [
+    { scope: 'business', title: 'Discovery call script', pinned: true, client_id: null, body: '1. What made you reply?\n2. How do you get customers today?\n3. What does a new customer make you?\n4. What have you tried that didn’t work?\n5. If we fixed this, what changes in 90 days?\n\nClose: “Want me to send a plan with numbers by Friday?”' },
+    { scope: 'business', title: 'Offer ideas for Q1', pinned: false, client_id: null, body: 'Productise the dental funnel: £1.5k setup + £1.2k/mo.\nPerformance kicker: £50 per booked consult over 20/mo.\nCase study video with Northwind.' },
+    { scope: 'business', title: 'Northwind: renewal prep', pinned: false, client_id: clients[0].id, body: 'CPL down 18% since Sep. Ask for 12-month term + 10% increase.\nThey want Loom updates weekly, not fortnightly.' },
+    { scope: 'personal', title: '2027 goals', pinned: true, client_id: null, body: 'Run a half marathon (spring).\nHouse deposit £30k.\nTwo proper holidays, no laptop.' },
+    { scope: 'personal', title: 'Books to read', pinned: false, client_id: null, body: '$100M Offers\nThe Mom Test\nAtomic Habits (re-read)\nShoe Dog' },
+  ])
   const at = (days: number, h: number) => { const x = addDays(now, days); x.setHours(h, 0, 0, 0); return x.toISOString() }
   await db.insert('meetings', [
     { title: 'Discovery call: Cooper Kitchens', lead_id: leads[4].id, client_id: null, starts_at: at(1, 11), duration_min: 30, location: 'Google Meet', notes: null, outcome: null },

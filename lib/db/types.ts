@@ -193,6 +193,15 @@ export interface Checkin extends Base {
   note: string | null
 }
 
+export interface Note extends Base {
+  scope: Scope
+  title: string
+  body: string
+  pinned: boolean
+  client_id: string | null
+  updated_at?: string
+}
+
 export interface TableMap {
   settings: Setting
   clients: Client
@@ -212,6 +221,7 @@ export interface TableMap {
   habits: Habit
   habit_logs: HabitLog
   checkins: Checkin
+  notes: Note
 }
 
 export type Table = keyof TableMap
@@ -222,7 +232,7 @@ export type NewRow<T extends Table> = Omit<Row<T>, 'id' | 'user_id' | 'created_a
 export const TABLES: Table[] = [
   'settings', 'clients', 'leads', 'activities', 'meetings', 'tasks', 'outreach_logs', 'categories',
   'transactions', 'category_rules', 'subscriptions', 'savings_goals', 'net_worth_items',
-  'net_worth_snapshots', 'goals', 'habits', 'habit_logs', 'checkins',
+  'net_worth_snapshots', 'goals', 'habits', 'habit_logs', 'checkins', 'notes',
 ]
 
 /** Tables whose rows carry a user_id that is part of a unique key. */
