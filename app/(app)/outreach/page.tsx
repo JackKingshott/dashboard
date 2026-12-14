@@ -101,7 +101,7 @@ function ChannelView({ c, period, leads, logs }: { c: Channel; period: Period; l
     <div className="flex flex-col gap-6">
       <Kpis s={stats} kind={kind} />
 
-        <div className="grid items-start gap-6 lg:grid-cols-2 xl:grid-cols-3">
+        <div className="grid items-start gap-6 md:grid-cols-2 xl:grid-cols-3">
           <Card>
             <CardHeader title="Log today" />
             <div className="px-4 pb-4"><OutreachLogger date={t} only={c.id} compact /></div>

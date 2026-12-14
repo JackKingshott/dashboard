@@ -38,9 +38,9 @@ export default function NotesPage() {
 
   return (
     <div className="-mx-4 -my-5 md:-mx-8 md:-my-7">
-      <div className="grid h-[calc(100dvh-7.5rem)] lg:h-[calc(100dvh-2.25rem)] lg:grid-cols-[320px_1fr]">
+      <div className="grid h-[calc(100dvh-7.5rem)] lg:h-[calc(100dvh-2.25rem)] md:grid-cols-[280px_1fr] lg:grid-cols-[320px_1fr]">
         {/* List */}
-        <aside className={cn('flex min-h-0 flex-col border-line lg:border-r', mobileOpen && current && 'hidden lg:flex')}>
+        <aside className={cn('flex min-h-0 flex-col border-line md:border-r', mobileOpen && current && 'hidden md:flex')}>
           <div className="flex flex-col gap-3 border-b border-line p-4">
             <div className="flex items-center justify-between">
               <h1 className="text-xl font-semibold tracking-tight">Notes</h1>
@@ -69,11 +69,11 @@ export default function NotesPage() {
         </aside>
 
         {/* Editor */}
-        <section className={cn('min-h-0', !mobileOpen && 'hidden lg:block')}>
+        <section className={cn('min-h-0', !mobileOpen && 'hidden md:block')}>
           {current ? (
             <NoteEditor key={current.id} note={current} onBack={() => setMobileOpen(false)} onDeleted={() => { setSelected(null); setMobileOpen(false) }} />
           ) : (
-            <Card className="m-6 hidden lg:block"><Empty icon={NotebookPen} title="Pick a note, or start a new one" className="py-20" /></Card>
+            <Card className="m-6 hidden md:block"><Empty icon={NotebookPen} title="Pick a note, or start a new one" className="py-20" /></Card>
           )}
         </section>
       </div>

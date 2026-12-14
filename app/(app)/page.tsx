@@ -37,7 +37,7 @@ function Panel({ title, icon: Icon, href, action, children, className }: {
   title: string; icon?: React.ComponentType<{ className?: string }>; href?: string; action?: React.ReactNode; children: React.ReactNode; className?: string
 }) {
   return (
-    <Card className={cn('flex flex-col', className)}>
+    <Card className={cn('flex min-w-0 flex-col', className)}>
       <div className="flex items-center justify-between gap-2 px-4 pt-3.5 pb-2">
         <h3 className="flex items-center gap-2 text-[13px] font-semibold">{Icon && <Icon className="size-4 text-faint" />}{title}</h3>
         <div className="flex items-center gap-1">
@@ -223,7 +223,7 @@ export default function HomePage() {
       </Card>
 
       {/* ── Today: log + what needs you ── */}
-      <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-3">
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         <Panel title="Log today" icon={Sunrise}>
           <div id="log" className="scroll-mt-24" />
           {habits.length > 0 && (
@@ -274,7 +274,7 @@ export default function HomePage() {
           <RoutinesThisWeek part="upcoming" />
         </Panel>
 
-        <Panel title="Goals, habits & notes" icon={Target} href="/goals" className="lg:col-span-2 xl:col-span-1">
+        <Panel title="Goals, habits & notes" icon={Target} href="/goals" className="md:col-span-2 xl:col-span-1">
           {goals.length > 0 && (
             <ul className="flex flex-col gap-3">
               {goals.slice(0, 5).map((g) => {
@@ -318,7 +318,7 @@ export default function HomePage() {
                   <li key={n.id}>
                     <Link href={`/notes#${n.id}`} className="-mx-1.5 flex items-start gap-2 rounded-md px-1.5 py-1 hover:bg-surface-2">
                       <Pin className="mt-0.5 size-3 shrink-0 text-accent" />
-                      <span className="min-w-0"><span className="block truncate text-[13px]">{noteTitle(n)}</span><span className="block truncate text-[11px] text-faint">{noteSnippet(n)}</span></span>
+                      <span className="min-w-0 flex-1"><span className="block truncate text-[13px]">{noteTitle(n)}</span><span className="block truncate text-[11px] text-faint">{noteSnippet(n)}</span></span>
                     </Link>
                   </li>
                 ))}

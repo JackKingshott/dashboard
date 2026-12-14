@@ -138,7 +138,7 @@ export function Stepper({ value, onChange, min = 0, label, size = 'md' }: { valu
 
 // ─── Surfaces ───────────────────────────────────────────────────────
 export function Card({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn('rounded-2xl border border-line bg-surface shadow-card', className)} {...props} />
+  return <div className={cn('min-w-0 rounded-2xl border border-line bg-surface shadow-card', className)} {...props} />
 }
 
 export function CardHeader({ title, sub, action, className }: { title: React.ReactNode; sub?: React.ReactNode; action?: React.ReactNode; className?: string }) {
