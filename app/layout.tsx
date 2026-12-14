@@ -1,26 +1,33 @@
-import type { Metadata } from 'next'
+import type { Metadata, Viewport } from 'next'
+import { Geist, Geist_Mono } from 'next/font/google'
+import { Providers } from '@/components/shell/providers'
 import './globals.css'
-import { Sidebar } from '@/components/layout/sidebar'
-import { Topbar } from '@/components/layout/topbar'
+
+const geist = Geist({ subsets: ['latin'], variable: '--font-geist' })
+const geistMono = Geist_Mono({ subsets: ['latin'], variable: '--font-geist-mono' })
 
 export const metadata: Metadata = {
-  title: 'Scale Storm',
-  description: 'Scale Storm business dashboard',
+  title: { default: 'Scale Storm', template: '%s · Scale Storm' },
+  description: 'Scale Storm HQ: CRM, outreach, finance and goals.',
+  appleWebApp: { capable: true, title: 'Scale Storm', statusBarStyle: 'black-translucent' },
+  robots: { index: false, follow: false },
+}
+
+export const viewport: Viewport = {
+  themeColor: [
+    { media: '(prefers-color-scheme: dark)', color: '#09090b' },
+    { media: '(prefers-color-scheme: light)', color: '#f7f7f8' },
+  ],
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className="h-full">
-      <body className="h-full">
-        <div className="flex h-full">
-          <Sidebar />
-          <div className="flex flex-1 flex-col pl-60">
-            <Topbar />
-            <main className="flex-1 overflow-auto p-6">
-              {children}
-            </main>
-          </div>
-        </div>
+    <html lang="en-GB" suppressHydrationWarning className={`${geist.variable} ${geistMono.variable}`}>
+      <body>
+        <Providers>{children}</Providers>
       </body>
     </html>
   )
