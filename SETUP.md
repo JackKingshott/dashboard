@@ -135,7 +135,7 @@ Your next two weeks of calls now appear on **Today** and **Meetings**. Access is
 2. They click the link in their email, set a password and sign in.
 
 Team members see the **Pipeline, Clients, Outreach, Tasks and Meetings** only.
-**Finance, goals, habits and check-ins are invisible to them.** The database enforces this, not just the screens.
+**Finance, goals, habits and your daily streak are invisible to them.** The database enforces this, not just the screens.
 
 To remove someone, delete them in **Authentication → Users**.
 

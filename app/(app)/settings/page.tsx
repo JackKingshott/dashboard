@@ -59,7 +59,7 @@ function Channels() {
   const list = draft ?? channels
   const edit = (i: number, patch: Partial<Channel>) => setDraft(list.map((c, j) => (j === i ? { ...c, ...patch } : c)))
   return (
-    <Section id="outreach" title="Outreach channels" sub="What you count in the check-in, with a daily target for each. Up to 3 keeps charts readable.">
+    <Section id="outreach" title="Outreach channels" sub="What you count on Home each day, with a daily target for each. Up to 3 keeps charts readable.">
       <div className="flex flex-col gap-2">
         {list.map((c, i) => (
           <div key={c.id} className="flex items-center gap-2">
@@ -201,7 +201,7 @@ function Team() {
   return (
     <Section id="team" title="Team" icon={Users} sub="Give a VA or team member access to the CRM, outreach, tasks and meetings.">
       <ul className="space-y-1.5 text-sm text-muted">
-        <li>• Team members <b className="text-fg">never</b> see Finance, your goals, habits, check-ins or settings. The database enforces this, not just the screens.</li>
+        <li>• Team members <b className="text-fg">never</b> see Finance, your goals, habits, daily streak or settings. The database enforces this, not just the screens.</li>
         <li>• To add someone: Supabase dashboard → <b className="text-fg">Authentication → Users → Invite user</b>. They set a password and sign in here.</li>
         <li>• To remove someone: delete them in the same place.</li>
       </ul>

@@ -114,21 +114,22 @@ export function Checkbox({ checked, onChange, className, label }: { checked: boo
 }
 
 /** −  12  +  counter, big enough for thumbs. */
-export function Stepper({ value, onChange, min = 0, label }: { value: number; onChange: (v: number) => void; min?: number; label?: string }) {
+export function Stepper({ value, onChange, min = 0, label, size = 'md' }: { value: number; onChange: (v: number) => void; min?: number; label?: string; size?: 'sm' | 'md' }) {
+  const btn = size === 'sm' ? 'size-8' : 'size-10'
   return (
-    <div className="flex items-center rounded-xl border border-line bg-surface-2">
+    <div className={cn('flex items-center border border-line bg-surface-2', size === 'sm' ? 'rounded-lg' : 'rounded-xl')}>
       <button type="button" aria-label={`Less ${label ?? ''}`} onClick={() => onChange(Math.max(min, value - 1))}
-        className="flex size-10 items-center justify-center rounded-l-xl text-muted hover:bg-surface-3 hover:text-fg active:scale-95">
+        className={cn(btn, 'flex items-center justify-center rounded-l-[inherit] text-muted hover:bg-surface-3 hover:text-fg active:scale-95')}>
         <Minus className="size-4" />
       </button>
       <input
         aria-label={label} inputMode="numeric" value={value}
         onChange={(e) => { const n = parseInt(e.target.value.replace(/\D/g, '') || '0'); onChange(Math.max(min, n)) }}
         onFocus={(e) => e.target.select()}
-        className="num w-12 bg-transparent text-center text-base font-semibold focus:outline-none"
+        className={cn('num min-w-0 bg-transparent text-center font-semibold focus:outline-none', size === 'sm' ? 'w-9 flex-1 text-sm' : 'w-12 text-base')}
       />
       <button type="button" aria-label={`More ${label ?? ''}`} onClick={() => onChange(value + 1)}
-        className="flex size-10 items-center justify-center rounded-r-xl text-muted hover:bg-surface-3 hover:text-fg active:scale-95">
+        className={cn(btn, 'flex items-center justify-center rounded-r-[inherit] text-muted hover:bg-surface-3 hover:text-fg active:scale-95')}>
         <Plus className="size-4" />
       </button>
     </div>
