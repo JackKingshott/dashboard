@@ -311,6 +311,28 @@ create table if not exists notes (
 );
 create index if not exists notes_updated_idx on notes (updated_at desc);
 
+-- ─── Weekly routines (e.g. Friday bookkeeping) ──────────────────────
+create table if not exists routines (
+  id          uuid primary key default gen_random_uuid(),
+  user_id     uuid not null default auth.uid() references auth.users on delete cascade,
+  title       text not null,
+  weekday     integer not null check (weekday between 0 and 6),  -- 0 = Sunday … 5 = Friday
+  link        text,
+  notes       text,
+  active      boolean not null default true,
+  sort        integer not null default 0,
+  created_at  timestamptz not null default now()
+);
+
+create table if not exists routine_logs (
+  id          uuid primary key default gen_random_uuid(),
+  user_id     uuid not null default auth.uid() references auth.users on delete cascade,
+  routine_id  uuid not null references routines on delete cascade,
+  week        date not null,  -- Monday of the week it was done
+  done_at     timestamptz not null default now(),
+  unique (routine_id, week)
+);
+
 -- ─── Row level security ─────────────────────────────────────────────
 do $$
 declare t text;
@@ -318,7 +340,7 @@ begin
   foreach t in array array[
     'profiles','settings','clients','leads','activities','meetings','tasks','outreach_logs',
     'categories','transactions','category_rules','subscriptions','savings_goals',
-    'net_worth_items','net_worth_snapshots','goals','habits','habit_logs','checkins','notes'
+    'net_worth_items','net_worth_snapshots','goals','habits','habit_logs','checkins','notes','routines','routine_logs'
   ] loop
     execute format('alter table %I enable row level security', t);
     execute format('drop policy if exists "access" on %I', t);
@@ -336,7 +358,7 @@ begin
 
   -- Strictly personal: only ever the person who created it.
   foreach t in array array['settings','outreach_logs','savings_goals','net_worth_items','net_worth_snapshots',
-                           'goals','habits','habit_logs','checkins'] loop
+                           'goals','habits','habit_logs','checkins','routines','routine_logs'] loop
     execute format('create policy "access" on %I for all using (user_id = auth.uid()) with check (user_id = auth.uid())', t);
   end loop;
 end $$;

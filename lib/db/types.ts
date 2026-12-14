@@ -202,6 +202,23 @@ export interface Note extends Base {
   updated_at?: string
 }
 
+export interface Routine extends Base {
+  title: string
+  /** 0 = Sunday … 5 = Friday, 6 = Saturday */
+  weekday: number
+  link: string | null
+  notes: string | null
+  active: boolean
+  sort: number
+}
+
+export interface RoutineLog extends Base {
+  routine_id: string
+  /** Monday of the week it was done */
+  week: string
+  done_at: string
+}
+
 export interface TableMap {
   settings: Setting
   clients: Client
@@ -222,6 +239,8 @@ export interface TableMap {
   habit_logs: HabitLog
   checkins: Checkin
   notes: Note
+  routines: Routine
+  routine_logs: RoutineLog
 }
 
 export type Table = keyof TableMap
@@ -232,7 +251,7 @@ export type NewRow<T extends Table> = Omit<Row<T>, 'id' | 'user_id' | 'created_a
 export const TABLES: Table[] = [
   'settings', 'clients', 'leads', 'activities', 'meetings', 'tasks', 'outreach_logs', 'categories',
   'transactions', 'category_rules', 'subscriptions', 'savings_goals', 'net_worth_items',
-  'net_worth_snapshots', 'goals', 'habits', 'habit_logs', 'checkins', 'notes',
+  'net_worth_snapshots', 'goals', 'habits', 'habit_logs', 'checkins', 'notes', 'routines', 'routine_logs',
 ]
 
 /** Tables whose rows carry a user_id that is part of a unique key. */

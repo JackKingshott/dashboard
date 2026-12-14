@@ -15,6 +15,8 @@ import { HabitInput } from '@/components/habit-input'
 import { OutreachLogger } from '@/components/outreach-logger'
 import { MoneyToday } from '@/components/home/money-today'
 import { noteSnippet, noteTitle } from '@/components/notes'
+import { RoutinesThisWeek } from '@/components/routines'
+import { dueDateIn, mondayOf, routineStatus } from '@/lib/routines'
 import { useSession } from '@/components/shell/session'
 import { useMutate, useRows } from '@/lib/db/hooks'
 import type { Lead } from '@/lib/db/types'
@@ -95,6 +97,8 @@ export default function HomePage() {
   const { data: goals } = useRows('goals', { filters: [{ col: 'done', op: 'eq', value: false }] })
   const { data: notes } = useRows('notes', { order: [{ col: 'updated_at', asc: false }] })
   const pinned = notes.filter((n) => n.pinned)
+  const { data: routines } = useRows('routines', { filters: [{ col: 'active', op: 'eq', value: true }], order: [{ col: 'sort' }] })
+  const { data: routineLogs } = useRows('routine_logs', { filters: [{ col: 'week', op: 'gte', value: mondayOf(t) }] })
   const { data: txs } = useRows('transactions', { order: [{ col: 'date', asc: false }, { col: 'created_at', asc: false }] }, { enabled: s.isOwner })
   const { data: cats } = useRows('categories', { order: [{ col: 'sort' }] }, { enabled: s.isOwner })
   const { data: savings } = useRows('savings_goals', undefined, { enabled: s.isOwner })
@@ -160,6 +164,10 @@ export default function HomePage() {
     ...(s.isOwner ? [{ done: fin.todayCount > 0, label: 'Money', href: '#log' }] : []),
     { done: due.length === 0, label: due.length ? `${due.length} follow-ups` : 'Follow-ups', href: '#today' },
     { done: dueTasks.length === 0, label: dueTasks.length ? `${dueTasks.length} tasks` : 'Tasks', href: '#today' },
+    // Weekly routines show up on their day (and stay until done)
+    ...routines.map((r) => ({ r, st: routineStatus(r, routineLogs, t) }))
+      .filter((x) => x.st === 'today' || x.st === 'overdue' || (x.st === 'done' && dueDateIn(x.r, t) <= t))
+      .map((x) => ({ done: x.st === 'done', label: /bookkeep/i.test(x.r.title) ? 'Bookkeeping' : x.r.title.length <= 18 ? x.r.title : 'Weekly routine', href: '#today' })),
   ]
   const stepsDone = steps.filter((x) => x.done).length
 
@@ -231,6 +239,7 @@ export default function HomePage() {
 
         <Panel title="Needs you today" icon={Sparkles}>
           <div id="today" className="scroll-mt-24" />
+          <RoutinesThisWeek part="due" />
           <Sub right={<Link href="/pipeline" className="text-[11px] text-faint hover:text-fg">Pipeline</Link>}>Follow-ups {due.length > 0 && <span className="text-bad">· {due.length}</span>}</Sub>
           {due.length ? <div className="-my-1 divide-y divide-line">{due.slice(0, 5).map((l) => <FollowUpRow key={l.id} lead={l} onOpen={setOpen} />)}</div>
             : <p className="py-1 text-[13px] text-faint">Nobody waiting on you ✓</p>}
@@ -262,6 +271,7 @@ export default function HomePage() {
               ))}
             </ul>
           ) : <p className="py-1 text-[13px] text-faint">No calls booked</p>}
+          <RoutinesThisWeek part="upcoming" />
         </Panel>
 
         <Panel title="Goals, habits & notes" icon={Target} href="/goals" className="lg:col-span-2 xl:col-span-1">
