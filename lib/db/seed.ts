@@ -2,7 +2,7 @@
 
 import { addDays, format, startOfMonth, subDays, subMonths } from 'date-fns'
 import type { Db } from './adapter'
-import type { Category, NewRow, Scope } from './types'
+import type { Category, NewRow, Scope, Stage } from './types'
 import { DEFAULT_CATEGORIES, DEFAULT_HABITS } from '@/lib/finance/defaults'
 import { habitSuccess } from '@/lib/metrics'
 
@@ -50,23 +50,39 @@ export async function seedDemo(db: Db) {
     { name: 'Tom Hughes', company: 'Peak Fitness', email: 'tom@peakfit.uk', phone: null, billing_type: 'project', monthly_fee: null, project_value: 3500, hourly_rate: null, start_date: d(subMonths(now, 1)), contract_end: null, status: 'active', health: 'good', match_text: 'PEAK FITNESS', notes: 'Website rebuild + booking funnel.' },
   ])
 
-  const leadRows: NewRow<'leads'>[] = [
-    ['Oliver Grant', 'Grant Plumbing', 'email', 'lead', 1200, 0],
-    ['Emma Wilson', 'Bloom Florists', 'linkedin', 'lead', 900, 1],
-    ['Daniel Price', 'Price Estate Agents', 'email', 'lead', 2000, -2],
-    ['Chloe Evans', 'Evans Law', 'linkedin', 'call', 2500, 0],
-    ['Ryan Cooper', 'Cooper Kitchens', 'other', 'call', 1500, 2],
-    ['Megan Lewis', 'Lewis Physio', 'email', 'proposal', 1800, -1],
-    ['Harry Ward', 'Ward Builders', 'linkedin', 'proposal', 3000, 3],
-    ['Sophie Turner', 'Turner Vets', 'email', 'won', 2200, null],
-    ['Jack Robinson', 'Robinson Cars', 'email', 'lost', 1000, null],
-  ].map(([name, company, source, stage, value, fu]) => ({
-    name: name as string, company: company as string, email: null, phone: null, website: null,
-    source: source as string, stage: stage as NewRow<'leads'>['stage'], value: value as number, value_type: 'monthly' as const,
-    next_follow_up: fu == null ? null : d(addDays(now, fu as number)), lost_reason: stage === 'lost' ? 'Went with a cheaper freelancer' : null,
-    notes: null, client_id: null, stage_changed_at: subDays(now, Math.floor(r() * 10)).toISOString(),
-  }))
-  const leads = await db.insert('leads', leadRows)
+  // Hand-picked leads that the tasks, meetings and notes below refer to.
+  const named: [string, string, string, Stage, number, number | null, number][] = [
+    // name, company, channel, stage, value, follow-up (days from now), days since first contact
+    ['Oliver Grant', 'Grant Plumbing', 'email', 'replied', 1200, 0, 3],
+    ['Emma Wilson', 'Bloom Florists', 'linkedin', 'replied', 900, 1, 6],
+    ['Daniel Price', 'Price Estate Agents', 'email', 'replied', 2000, -2, 8],
+    ['Chloe Evans', 'Evans Law', 'linkedin', 'call', 2500, 0, 12],
+    ['Ryan Cooper', 'Kitchen showroom funnel', 'upwork', 'call', 1500, 2, 9],
+    ['Megan Lewis', 'Lewis Physio', 'email', 'proposal', 1800, -1, 15],
+    ['Harry Ward', 'Ward Builders', 'linkedin', 'proposal', 3000, 3, 18],
+    ['Sophie Turner', 'Turner Vets', 'email', 'won', 2200, null, 30],
+    ['Jack Robinson', 'Robinson Cars', 'email', 'lost', 1000, null, 25],
+  ]
+  const ORDER: Stage[] = ['sent', 'replied', 'call', 'proposal', 'won']
+  const stamps = (stage: Stage, startAgo: number, channel: string) => {
+    const out: Partial<Record<'sent_at' | 'replied_at' | 'call_at' | 'proposal_at' | 'closed_at', string>> = {}
+    const keys = ['sent_at', 'replied_at', 'call_at', 'proposal_at', 'closed_at'] as const
+    const last = stage === 'lost' ? 2 : ORDER.indexOf(stage)
+    let ago = startAgo
+    for (let i = channel === 'email' ? 1 : 0; i <= last; i++) { out[keys[i]] = d(subDays(now, Math.max(0, ago))); ago -= 1 + Math.floor(r() * 4) }
+    if (stage === 'lost') out.closed_at = d(subDays(now, Math.max(0, ago)))
+    return out
+  }
+  const leads = await db.insert('leads', named.map(([name, company, source, stage, value, fu, ago]) => ({
+    name: source === 'upwork' ? company : name, company: source === 'upwork' ? name : company, email: null, phone: null,
+    website: source === 'linkedin' ? `linkedin.com/in/${name.toLowerCase().replace(' ', '-')}` : source === 'upwork' ? 'upwork.com/jobs/~01a2b3c4' : null,
+    source, stage, value, value_type: source === 'upwork' ? 'one_off' as const : 'monthly' as const,
+    next_follow_up: fu == null ? null : d(addDays(now, fu)), lost_reason: stage === 'lost' ? 'Went with a cheaper freelancer' : null,
+    notes: null, client_id: null, stage_changed_at: subDays(now, Math.floor(r() * 5)).toISOString(),
+    campaign: source === 'email' ? 'Local services UK' : null, template: source === 'email' ? 'Case study' : null,
+    message_type: source === 'linkedin' ? 'dm' : null, connects: source === 'upwork' ? 16 : null,
+    ...stamps(stage, ago, source),
+  })))
 
   await db.insert('activities', [
     { lead_id: leads[3].id, client_id: null, type: 'call', body: 'Discovery call: wants 15 consults/month. Budget ~£2.5k. Send case study.', occurred_at: subDays(now, 2).toISOString() },
@@ -74,19 +90,69 @@ export async function seedDemo(db: Db) {
     { lead_id: null, client_id: clients[0].id, type: 'call', body: 'Monthly review. CPL down 18%. Renewal chat next month.', occurred_at: subDays(now, 6).toISOString() },
   ])
 
-  // Outreach for the last 60 days (weekdays)
+  // 60 days of outreach. Email = daily counters + a record per reply; Upwork & LinkedIn = a record per message.
+  const FIRST = ['James', 'Olivia', 'Liam', 'Amelia', 'Noah', 'Isla', 'George', 'Ava', 'Arthur', 'Mia', 'Leo', 'Grace', 'Oscar', 'Freya', 'Henry', 'Lily', 'Jacob', 'Ella', 'Alfie', 'Poppy']
+  const LAST = ['Smith', 'Jones', 'Taylor', 'Brown', 'Davies', 'Evans', 'Wilson', 'Thomas', 'Roberts', 'Walker', 'Wright', 'Hall', 'Green', 'Hughes', 'Clarke']
+  const BIZ = ['Dental', 'Physio', 'Roofing', 'Aesthetics', 'Plumbing', 'Law', 'Estate Agents', 'Gym', 'Vets', 'Kitchens', 'Opticians', 'Electrical']
+  const JOBS = ['Facebook ads manager for clinic', 'Google Ads setup for local trades', 'Landing page + funnel build', 'Lead gen for B2B SaaS', 'GoHighLevel automation expert', 'Shopify store CRO audit', 'Cold email infrastructure setup', 'Appointment setting for dental', 'Meta ads for e-commerce brand', 'Website redesign (Webflow)']
+  const pick = <T,>(a: T[]) => a[Math.floor(r() * a.length)]
+  const person = () => `${pick(FIRST)} ${pick(LAST)}`
+  const company = () => `${pick(LAST)} ${pick(BIZ)}`
+  const CAMPAIGNS = ['Dentists Q4', 'Roofers UK', 'Clinics: Loom audit']
+  const TEMPLATES = ['Case study', 'Loom audit', 'Short question']
+  const TYPES = ['connection', 'dm', 'dm', 'inmail']
+  const FU: Record<string, number> = { upwork: 3, linkedin: 4 }
+
   const logs: NewRow<'outreach_logs'>[] = []
+  const gen: NewRow<'leads'>[] = []
+  const progress = (channel: string, base: Omit<NewRow<'leads'>, 'stage' | 'stage_changed_at' | 'next_follow_up' | 'lost_reason'>, sentDay: number, replyP: number) => {
+    const at = (n: number) => d(subDays(now, Math.max(0, n)))
+    const row: NewRow<'leads'> = { ...base, stage: 'sent', stage_changed_at: subDays(now, sentDay).toISOString(), next_follow_up: null, lost_reason: null }
+    if (channel !== 'email') row.sent_at = at(sentDay)
+    const replied = channel === 'email' || r() < replyP
+    if (!replied) {
+      if (sentDay > 8) Object.assign(row, { stage: 'lost', closed_at: at(sentDay - 8), lost_reason: 'No reply' })
+      else {
+        const fu = sentDay - FU[channel] // days ago the nudge became due (negative = future)
+        row.next_follow_up = fu > 0 && r() < 0.75 ? d(addDays(now, 1 + Math.floor(r() * 3))) : d(subDays(now, fu))
+      }
+      gen.push(row); return
+    }
+    let day = sentDay - (channel === 'email' ? 0 : 1 + Math.floor(r() * 3))
+    if (day < 0) { gen.push({ ...row, next_follow_up: d(addDays(now, 1)) }); return }
+    Object.assign(row, { stage: 'replied', replied_at: at(day), next_follow_up: d(subDays(now, day - 2)) })
+    const steps: [Stage, 'call_at' | 'proposal_at' | 'closed_at', number][] = [['call', 'call_at', 0.45], ['proposal', 'proposal_at', 0.6], ['won', 'closed_at', 0.45]]
+    for (const [st, key, p] of steps) {
+      const nd = day - (1 + Math.floor(r() * 5))
+      if (nd < 0) break
+      if (r() > p) { if (day > 6) Object.assign(row, { stage: 'lost', closed_at: at(day - 5), lost_reason: pick(['Went quiet', 'Budget', 'Chose someone else']), next_follow_up: null }); break }
+      day = nd
+      Object.assign(row, { stage: st, [key]: at(day), next_follow_up: st === 'won' ? null : d(subDays(now, day - 3)) })
+    }
+    row.stage_changed_at = subDays(now, Math.max(0, day)).toISOString()
+    gen.push(row)
+  }
+
   for (let i = 60; i >= 1; i--) {
     const day = subDays(now, i)
     if (day.getDay() === 0 || day.getDay() === 6) continue
-    const e = 30 + Math.floor(r() * 30), l = 10 + Math.floor(r() * 15), o = Math.floor(r() * 6)
-    logs.push(
-      { date: d(day), channel: 'email', sent: e, replies: Math.floor(e * (0.02 + r() * 0.05)), calls_booked: r() > 0.75 ? 1 : 0 },
-      { date: d(day), channel: 'linkedin', sent: l, replies: Math.floor(l * (0.05 + r() * 0.1)), calls_booked: r() > 0.85 ? 1 : 0 },
-      { date: d(day), channel: 'other', sent: o, replies: Math.floor(o * r() * 0.5), calls_booked: r() > 0.9 ? 1 : 0 },
-    )
+    const e = 35 + Math.floor(r() * 25)
+    logs.push({ date: d(day), channel: 'email', sent: e, replies: 0, calls_booked: 0 })
+    for (let k = 0; k < Math.round(e * (0.02 + r() * 0.03)); k++) {
+      progress('email', { name: person(), company: company(), email: null, phone: null, website: null, source: 'email', value: 1000 + Math.round(r() * 15) * 100, value_type: 'monthly', notes: null, client_id: null, campaign: pick(CAMPAIGNS), template: pick(TEMPLATES), message_type: null, connects: null }, i, 1)
+    }
+    for (let k = 0; k < 2 + Math.floor(r() * 3); k++) {
+      progress('upwork', { name: pick(JOBS), company: null, email: null, phone: null, website: 'upwork.com/jobs/~0' + Math.floor(r() * 1e9).toString(16), source: 'upwork', value: 300 + Math.round(r() * 27) * 100, value_type: 'one_off', notes: null, client_id: null, campaign: null, template: null, message_type: null, connects: 8 + Math.floor(r() * 5) * 4 }, i, 0.14)
+    }
+    for (let k = 0; k < 6 + Math.floor(r() * 6); k++) {
+      const n = person()
+      progress('linkedin', { name: n, company: company(), email: null, phone: null, website: `linkedin.com/in/${n.toLowerCase().replace(' ', '-')}-${Math.floor(r() * 900 + 100)}`, source: 'linkedin', value: 900 + Math.round(r() * 15) * 100, value_type: 'monthly', notes: null, client_id: null, campaign: null, template: null, message_type: pick(TYPES), connects: null }, i, 0.08)
+    }
   }
+  // A few sent today so "Log today" isn't empty
+  for (let k = 0; k < 2; k++) gen.push({ name: pick(JOBS), company: null, email: null, phone: null, website: null, source: 'upwork', stage: 'sent', value: 800, value_type: 'one_off', next_follow_up: d(addDays(now, 3)), lost_reason: null, notes: null, client_id: null, connects: 16, sent_at: d(now), stage_changed_at: now.toISOString() })
   await db.insert('outreach_logs', logs)
+  await db.insert('leads', gen)
 
   // Transactions — 7 months
   const txs: NewRow<'transactions'>[] = []
@@ -167,6 +233,13 @@ export async function seedDemo(db: Db) {
     { title: 'Follow up proposal with Megan', notes: null, due_date: d(subDays(now, 1)), priority: 'high', done: false, done_at: null, client_id: null, lead_id: leads[5].id },
     { title: 'Peak Fitness: booking page QA', notes: null, due_date: d(addDays(now, 3)), priority: 'normal', done: false, done_at: null, client_id: clients[3].id, lead_id: null },
     { title: 'Write 3 new cold email variants', notes: null, due_date: null, priority: 'low', done: false, done_at: null, client_id: null, lead_id: null },
+  ])
+  await db.insert('notes', [
+    { scope: 'business', title: 'Discovery call script', pinned: true, client_id: null, body: '1. What made you reply?\n2. How do you get customers today?\n3. What does a new customer make you?\n4. What have you tried that didn’t work?\n5. If we fixed this, what changes in 90 days?\n\nClose: “Want me to send a plan with numbers by Friday?”' },
+    { scope: 'business', title: 'Offer ideas for Q1', pinned: false, client_id: null, body: 'Productise the dental funnel: £1.5k setup + £1.2k/mo.\nPerformance kicker: £50 per booked consult over 20/mo.\nCase study video with Northwind.' },
+    { scope: 'business', title: 'Northwind: renewal prep', pinned: false, client_id: clients[0].id, body: 'CPL down 18% since Sep. Ask for 12-month term + 10% increase.\nThey want Loom updates weekly, not fortnightly.' },
+    { scope: 'personal', title: '2027 goals', pinned: true, client_id: null, body: 'Run a half marathon (spring).\nHouse deposit £30k.\nTwo proper holidays, no laptop.' },
+    { scope: 'personal', title: 'Books to read', pinned: false, client_id: null, body: '$100M Offers\nThe Mom Test\nAtomic Habits (re-read)\nShoe Dog' },
   ])
   const at = (days: number, h: number) => { const x = addDays(now, days); x.setHours(h, 0, 0, 0); return x.toISOString() }
   await db.insert('meetings', [

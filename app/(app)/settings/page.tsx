@@ -12,8 +12,8 @@ import { useMutate, useRows } from '@/lib/db/hooks'
 import { TABLES, type Category, type Scope, type Table } from '@/lib/db/types'
 import { createClient } from '@/lib/supabase/client'
 import { useCalendarEvents } from '@/lib/calendar-client'
-import { useCalendarUrl, useChannels } from '@/lib/settings'
-import type { Channel } from '@/lib/finance/defaults'
+import { channelKind, channelMode, useCalendarUrl, useChannels } from '@/lib/settings'
+import type { Channel, ChannelKind } from '@/lib/finance/defaults'
 import { cn } from '@/lib/utils'
 
 const SWATCHES = ['#34d399', '#4ade80', '#2dd4bf', '#38bdf8', '#60a5fa', '#818cf8', '#a78bfa', '#c084fc', '#e879f9', '#f472b6', '#f87171', '#fb923c', '#fbbf24', '#94a3b8', '#64748b']
@@ -59,18 +59,26 @@ function Channels() {
   const list = draft ?? channels
   const edit = (i: number, patch: Partial<Channel>) => setDraft(list.map((c, j) => (j === i ? { ...c, ...patch } : c)))
   return (
-    <Section id="outreach" title="Outreach channels" sub="What you count on Home each day, with a daily target for each. Up to 3 keeps charts readable.">
+    <Section id="outreach" title="Outreach channels" sub="Cold email is counted (a record starts when someone replies). Every other channel logs each message as a record, with a nudge if there’s no reply after the set days. Up to 3 keeps charts readable.">
+      <div className="mb-1 hidden grid-cols-[1fr_8rem_5rem_5rem_2.25rem] gap-2 text-[11px] text-faint sm:grid">
+        <span>Name</span><span>Type</span><span>Daily target</span><span>Nudge after</span><span />
+      </div>
       <div className="flex flex-col gap-2">
         {list.map((c, i) => (
-          <div key={c.id} className="flex items-center gap-2">
-            <Input value={c.label} onChange={(e) => edit(i, { label: e.target.value })} className="flex-1" />
-            <Input inputMode="numeric" value={c.target || ''} placeholder="Target" onChange={(e) => edit(i, { target: parseInt(e.target.value.replace(/\D/g, '')) || 0 })} className="w-24" aria-label="Daily target" />
+          <div key={c.id} className="grid grid-cols-[1fr_8rem] gap-2 sm:grid-cols-[1fr_8rem_5rem_5rem_2.25rem]">
+            <Input value={c.label} onChange={(e) => edit(i, { label: e.target.value })} />
+            <Select value={channelKind(c)} onChange={(e) => edit(i, { kind: e.target.value as ChannelKind })} aria-label="Channel type">
+              <option value="email">Cold email</option><option value="upwork">Upwork</option><option value="linkedin">LinkedIn</option><option value="other">Other</option>
+            </Select>
+            <Input inputMode="numeric" value={c.target || ''} placeholder="Target" onChange={(e) => edit(i, { target: parseInt(e.target.value.replace(/\D/g, '')) || 0 })} aria-label="Daily target" />
+            <Input inputMode="numeric" value={channelMode(c) === 'counter' ? '' : c.followUpDays ?? 3} disabled={channelMode(c) === 'counter'} placeholder="–"
+              onChange={(e) => edit(i, { followUpDays: parseInt(e.target.value.replace(/\D/g, '')) || 0 })} aria-label="Nudge after days" />
             <Button variant="ghost" size="icon" aria-label="Remove" onClick={() => setDraft(list.filter((_, j) => j !== i))} disabled={list.length <= 1}><X /></Button>
           </div>
         ))}
       </div>
       <div className="mt-3 flex gap-2">
-        {list.length < 4 && <Button size="sm" variant="ghost" onClick={() => setDraft([...list, { id: `ch-${Date.now().toString(36)}`, label: 'New channel', target: 0 }])}><Plus />Add channel</Button>}
+        {list.length < 4 && <Button size="sm" variant="ghost" onClick={() => setDraft([...list, { id: `ch-${Date.now().toString(36)}`, label: 'New channel', target: 0, kind: 'other', followUpDays: 3 }])}><Plus />Add channel</Button>}
         {draft && <Button size="sm" variant="primary" className="ml-auto" onClick={async () => { await setChannels(draft); setDraft(null); toast.success('Channels saved') }}><Check />Save</Button>}
       </div>
     </Section>
@@ -240,7 +248,7 @@ function Data() {
           <Button variant="ghost" onClick={() => {
             if (!confirm('Remove the sample data and start with an empty workspace?')) return
             Object.keys(localStorage).filter((k) => k.startsWith('ss:demo:')).forEach((k) => localStorage.removeItem(k))
-            localStorage.setItem('ss:demo:seeded', '1')
+            localStorage.setItem('ss:demo:seeded', 'empty')
             location.href = '/'
           }}><Trash2 />Start empty</Button>
         )}

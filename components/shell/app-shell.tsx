@@ -6,11 +6,12 @@ import { usePathname, useRouter } from 'next/navigation'
 import { useTheme } from 'next-themes'
 import {
   CalendarDays, CheckSquare, ChevronRight, Home, KanbanSquare, LogOut, Menu, Moon, Plus, Send, Settings, Sun,
-  Target, Users, Wallet,
+  NotebookPen, Target, Users, Wallet,
 } from 'lucide-react'
 import { Badge, Button, Dialog, Kbd, Segmented } from '@/components/ui'
 import { TransactionForm } from '@/components/forms/transaction-form'
 import { LeadForm, MeetingForm, TaskForm } from '@/components/forms/crm-forms'
+import { NoteQuickForm } from '@/components/notes'
 import { useRows } from '@/lib/db/hooks'
 import { checkinStreak } from '@/lib/metrics'
 import { today } from '@/lib/dates'
@@ -18,7 +19,7 @@ import { cn, initials } from '@/lib/utils'
 import { signOut, useSession } from './session'
 import { Wordmark } from './logo'
 
-type QuickKind = 'money' | 'lead' | 'task' | 'meeting'
+type QuickKind = 'money' | 'lead' | 'task' | 'meeting' | 'note'
 const QuickCtx = createContext<(k?: QuickKind) => void>(() => {})
 export const useQuickAdd = () => useContext(QuickCtx)
 
@@ -37,6 +38,7 @@ const NAV: NavItem[][] = [
   [
     { href: '/finance', label: 'Finance', icon: Wallet, owner: true },
     { href: '/goals', label: 'Goals & habits', icon: Target },
+    { href: '/notes', label: 'Notes', icon: NotebookPen },
   ],
 ]
 
@@ -157,7 +159,7 @@ function QuickAdd({ open, kind, setKind, onClose }: { open: boolean; kind: Quick
   const s = useSession()
   const options = [
     ...(s.isOwner ? [{ value: 'money' as const, label: 'Money' }] : []),
-    { value: 'lead' as const, label: 'Lead' }, { value: 'task' as const, label: 'Task' }, { value: 'meeting' as const, label: 'Meeting' },
+    { value: 'lead' as const, label: 'Lead' }, { value: 'task' as const, label: 'Task' }, { value: 'meeting' as const, label: 'Meeting' }, { value: 'note' as const, label: 'Note' },
   ]
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()} title="Quick add"
@@ -167,6 +169,7 @@ function QuickAdd({ open, kind, setKind, onClose }: { open: boolean; kind: Quick
       {kind === 'lead' && <LeadForm onDone={onClose} />}
       {kind === 'task' && <TaskForm onDone={onClose} />}
       {kind === 'meeting' && <MeetingForm onDone={onClose} />}
+      {kind === 'note' && <NoteQuickForm onDone={onClose} />}
     </Dialog>
   )
 }

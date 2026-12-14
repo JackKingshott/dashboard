@@ -85,19 +85,28 @@ create table if not exists clients (
 create table if not exists leads (
   id               uuid primary key default gen_random_uuid(),
   user_id          uuid default auth.uid() references auth.users on delete set null,
-  name             text not null,
-  company          text,
+  name             text not null,           -- person, or the job title for Upwork
+  company          text,                    -- company, or the client name for Upwork
   email            text,
   phone            text,
-  website          text,
-  source           text,  -- outreach channel id, e.g. 'email', 'linkedin'
-  stage            text not null default 'lead' check (stage in ('lead', 'call', 'proposal', 'won', 'lost')),
-  value            numeric(12,2),
+  website          text,                    -- LinkedIn profile / Upwork job link / website
+  source           text,                    -- outreach channel id, e.g. 'email', 'upwork', 'linkedin'
+  stage            text not null default 'replied',
+  value            numeric(12,2),           -- deal value (your bid on Upwork)
   value_type       text not null default 'monthly' check (value_type in ('monthly', 'one_off')),
   next_follow_up   date,
   lost_reason      text,
   notes            text,
   client_id        uuid references clients on delete set null,
+  campaign         text,                    -- email: campaign / sequence
+  template         text,                    -- email: template / angle
+  message_type     text,                    -- linkedin: connection / dm / inmail
+  connects         integer,                 -- upwork: Connects spent
+  sent_at          date,                    -- the day each stage was first reached
+  replied_at       date,
+  call_at          date,
+  proposal_at      date,
+  closed_at        date,
   stage_changed_at timestamptz not null default now(),
   created_at       timestamptz not null default now(),
   updated_at       timestamptz not null default now()
@@ -288,6 +297,20 @@ create table if not exists checkins (
   unique (user_id, date)
 );
 
+-- ─── Notes ──────────────────────────────────────────────────────────
+create table if not exists notes (
+  id          uuid primary key default gen_random_uuid(),
+  user_id     uuid not null default auth.uid() references auth.users on delete cascade,
+  scope       text not null default 'business' check (scope in ('business', 'personal')),
+  title       text not null default '',
+  body        text not null default '',
+  pinned      boolean not null default false,
+  client_id   uuid references clients on delete set null,
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now()
+);
+create index if not exists notes_updated_idx on notes (updated_at desc);
+
 -- ─── Row level security ─────────────────────────────────────────────
 do $$
 declare t text;
@@ -295,7 +318,7 @@ begin
   foreach t in array array[
     'profiles','settings','clients','leads','activities','meetings','tasks','outreach_logs',
     'categories','transactions','category_rules','subscriptions','savings_goals',
-    'net_worth_items','net_worth_snapshots','goals','habits','habit_logs','checkins'
+    'net_worth_items','net_worth_snapshots','goals','habits','habit_logs','checkins','notes'
   ] loop
     execute format('alter table %I enable row level security', t);
     execute format('drop policy if exists "access" on %I', t);
@@ -319,5 +342,27 @@ begin
 end $$;
 
 create policy "access" on profiles for select using (is_member());
+-- Notes: business notes are shared with the team; personal notes are only ever yours.
+drop policy if exists "access" on notes;
+create policy "access" on notes for all
+  using (user_id = auth.uid() or (scope = 'business' and is_member()))
+  with check (user_id = auth.uid() or (scope = 'business' and is_member()));
 drop policy if exists "update self" on profiles;
 create policy "update self" on profiles for update using (id = auth.uid()) with check (id = auth.uid() and role = my_role());
+
+-- ─── Upgrades (safe to re-run) ──────────────────────────────────────
+-- v2: outreach CRM per channel. Adds stage dates + channel fields to leads.
+alter table leads add column if not exists campaign text;
+alter table leads add column if not exists template text;
+alter table leads add column if not exists message_type text;
+alter table leads add column if not exists connects integer;
+alter table leads add column if not exists sent_at date;
+alter table leads add column if not exists replied_at date;
+alter table leads add column if not exists call_at date;
+alter table leads add column if not exists proposal_at date;
+alter table leads add column if not exists closed_at date;
+alter table leads drop constraint if exists leads_stage_check;
+update leads set stage = 'replied' where stage = 'lead';
+alter table leads add constraint leads_stage_check check (stage in ('sent', 'replied', 'call', 'proposal', 'won', 'lost'));
+alter table leads alter column stage set default 'replied';
+create index if not exists leads_source_idx on leads (source, stage);

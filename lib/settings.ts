@@ -2,6 +2,7 @@
 
 import { useSetting } from '@/lib/db/hooks'
 import { DEFAULT_CHANNELS, type Channel } from '@/lib/finance/defaults'
+export { channelKind, channelMode } from '@/lib/finance/defaults'
 
 export function useChannels() {
   const [channels, setChannels] = useSetting<Channel[]>('outreach_channels', DEFAULT_CHANNELS)

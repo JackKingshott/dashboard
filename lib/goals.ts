@@ -3,7 +3,9 @@
 import { useMemo } from 'react'
 import { useRows } from '@/lib/db/hooks'
 import type { Goal } from '@/lib/db/types'
-import { flows, inRange, mrr, outreachTotals } from '@/lib/metrics'
+import { flows, inRange, mrr } from '@/lib/metrics'
+import { channelStats } from '@/lib/outreach'
+import { useChannels } from '@/lib/settings'
 import { monthEnd, monthStart, taxYear, today, weekStart } from '@/lib/dates'
 import { money, sum } from '@/lib/money'
 import { useSession } from '@/components/shell/session'
@@ -28,6 +30,8 @@ export function useGoalValues() {
   const { data: txs } = useRows('transactions', undefined, { enabled: isOwner })
   const { data: cats } = useRows('categories', undefined, { enabled: isOwner })
   const { data: logs } = useRows('outreach_logs')
+  const { data: leads } = useRows('leads')
+  const [channels] = useChannels()
   const { data: nw } = useRows('net_worth_items', undefined, { enabled: isOwner })
   const { data: savings } = useRows('savings_goals', undefined, { enabled: isOwner })
 
@@ -41,13 +45,13 @@ export function useGoalValues() {
       cash_ytd: flows(inRange(biz, ty.start, ty.end), cats).in,
       profit_month: flows(month, cats).net,
       clients: clients.filter((c) => c.status === 'active').length,
-      outreach_week: outreachTotals(logs.filter((l) => l.date >= weekStart() && l.date <= today())).sent,
-      calls_month: outreachTotals(logs.filter((l) => l.date >= monthStart())).calls,
+      outreach_week: channelStats(channels, leads, logs, weekStart(), today()).sent,
+      calls_month: channelStats(channels, leads, logs, monthStart(), today()).calls,
       net_worth: sum(nw.map((i) => (i.kind === 'asset' ? Number(i.balance) : -Number(i.balance)))),
       savings: sum(savings.map((s) => s.saved)),
     }
     return (g: Goal) => (g.metric === 'manual' ? Number(g.current) : v[g.metric] ?? 0)
-  }, [clients, txs, cats, logs, nw, savings])
+  }, [clients, txs, cats, logs, nw, savings, leads, channels])
 }
 
 export function formatGoal(g: Goal, n: number) {

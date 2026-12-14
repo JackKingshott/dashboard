@@ -24,7 +24,7 @@ export interface Db {
 }
 
 const touch = (table: Table) =>
-  ['clients', 'leads', 'settings', 'outreach_logs', 'net_worth_items'].includes(table)
+  ['clients', 'leads', 'settings', 'outreach_logs', 'net_worth_items', 'notes'].includes(table)
     ? { updated_at: new Date().toISOString() }
     : {}
 

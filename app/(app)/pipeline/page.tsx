@@ -48,10 +48,11 @@ export default function PipelinePage() {
   const [adding, setAdding] = useState(false)
   const [q, setQ] = useState('')
   const [filter, setFilter] = useState<'all' | 'due'>('all')
+  const [channel, setChannel] = useState('all')
   const [over, setOver] = useState<Stage | null>(null)
 
   const p = pipeline(leads)
-  const due = followUpsDue(leads)
+  const due = followUpsDue(leads).filter((l) => l.stage !== 'sent')
   const since = addDaysIso(today(), -90)
   const closed = leads.filter((l) => (l.stage === 'won' || l.stage === 'lost') && l.stage_changed_at.slice(0, 10) >= since)
   const winRate = closed.length ? closed.filter((l) => l.stage === 'won').length / closed.length : 0
@@ -59,12 +60,14 @@ export default function PipelinePage() {
   const shown = useMemo(() => {
     const term = q.trim().toLowerCase()
     return leads.filter((l) => {
+      if (l.stage === 'sent') return false
+      if (channel !== 'all' && l.source !== channel) return false
       if (term && !`${l.name} ${l.company ?? ''} ${l.email ?? ''}`.toLowerCase().includes(term)) return false
       if (filter === 'due' && !due.includes(l)) return false
       if ((l.stage === 'won' || l.stage === 'lost') && l.stage_changed_at.slice(0, 10) < addDaysIso(today(), -30)) return false
       return true
     })
-  }, [leads, q, filter, due])
+  }, [leads, q, filter, due, channel])
 
   const drop = async (stage: Stage, id: string) => {
     setOver(null)
@@ -76,7 +79,7 @@ export default function PipelinePage() {
 
   return (
     <div>
-      <PageHeader title="Pipeline" sub="Drag deals between stages. Click one for details and follow-ups."
+      <PageHeader title="Pipeline" sub="Everyone who’s replied, across every channel. Drag between stages; click one for details."
         actions={<Button variant="primary" onClick={() => setAdding(true)}><Plus />New lead</Button>} />
 
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -92,10 +95,11 @@ export default function PipelinePage() {
           <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search leads" className="pl-9" />
         </div>
         <Segmented size="sm" value={filter} onChange={setFilter} options={[{ value: 'all', label: 'All' }, { value: 'due', label: `Due (${due.length})` }]} />
+        <Segmented size="sm" value={channel} onChange={setChannel} options={[{ value: 'all', label: 'All channels' }, ...channels.map((c) => ({ value: c.id, label: c.label }))]} />
       </div>
 
       <div className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-4 md:mx-0 md:px-0">
-        {STAGES.map((s) => {
+        {STAGES.filter((s) => s.id !== 'sent').map((s) => {
           const items = shown.filter((l) => l.stage === s.id)
           const total = sum(items.map((l) => l.value))
           const terminal = s.id === 'won' || s.id === 'lost'
@@ -120,7 +124,7 @@ export default function PipelinePage() {
                 {items.map((l) => <LeadCard key={l.id} lead={l} channel={channelLabel(channels, l.source)} onOpen={() => setOpen(l)} />)}
                 {!items.length && <p className="px-2 py-6 text-center text-xs text-faint">{terminal ? 'Last 30 days' : 'Drop deals here'}</p>}
               </div>
-              {s.id === 'lead' && (
+              {s.id === 'replied' && (
                 <button onClick={() => setAdding(true)} className="mt-2 flex h-8 items-center justify-center gap-1 rounded-lg text-xs text-muted hover:bg-surface hover:text-fg">
                   <Plus className="size-3.5" />Add lead
                 </button>
@@ -131,7 +135,7 @@ export default function PipelinePage() {
       </div>
 
       <LeadSheet lead={open} onClose={() => setOpen(null)} />
-      <Dialog open={adding} onOpenChange={setAdding} title="New lead"><LeadForm onDone={() => setAdding(false)} /></Dialog>
+      <Dialog open={adding} onOpenChange={setAdding} title="New lead"><LeadForm stage="replied" onDone={() => setAdding(false)} /></Dialog>
     </div>
   )
 }

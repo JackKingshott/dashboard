@@ -1,5 +1,5 @@
 export type Scope = 'business' | 'personal'
-export type Stage = 'lead' | 'call' | 'proposal' | 'won' | 'lost'
+export type Stage = 'sent' | 'replied' | 'call' | 'proposal' | 'won' | 'lost'
 
 interface Base {
   id: string
@@ -45,6 +45,15 @@ export interface Lead extends Base {
   lost_reason: string | null
   notes: string | null
   client_id: string | null
+  campaign?: string | null
+  template?: string | null
+  message_type?: string | null
+  connects?: number | null
+  sent_at?: string | null
+  replied_at?: string | null
+  call_at?: string | null
+  proposal_at?: string | null
+  closed_at?: string | null
   stage_changed_at: string
   updated_at?: string
 }
@@ -184,6 +193,15 @@ export interface Checkin extends Base {
   note: string | null
 }
 
+export interface Note extends Base {
+  scope: Scope
+  title: string
+  body: string
+  pinned: boolean
+  client_id: string | null
+  updated_at?: string
+}
+
 export interface TableMap {
   settings: Setting
   clients: Client
@@ -203,6 +221,7 @@ export interface TableMap {
   habits: Habit
   habit_logs: HabitLog
   checkins: Checkin
+  notes: Note
 }
 
 export type Table = keyof TableMap
@@ -213,7 +232,7 @@ export type NewRow<T extends Table> = Omit<Row<T>, 'id' | 'user_id' | 'created_a
 export const TABLES: Table[] = [
   'settings', 'clients', 'leads', 'activities', 'meetings', 'tasks', 'outreach_logs', 'categories',
   'transactions', 'category_rules', 'subscriptions', 'savings_goals', 'net_worth_items',
-  'net_worth_snapshots', 'goals', 'habits', 'habit_logs', 'checkins',
+  'net_worth_snapshots', 'goals', 'habits', 'habit_logs', 'checkins', 'notes',
 ]
 
 /** Tables whose rows carry a user_id that is part of a unique key. */

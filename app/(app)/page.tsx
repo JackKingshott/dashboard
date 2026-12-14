@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { format, parseISO, subMonths } from 'date-fns'
 import {
   AlertTriangle, ArrowUpRight, Briefcase, CalendarDays, Check, CheckCircle2, Circle, Flame, KanbanSquare, PiggyBank, Plus,
-  Send, Sparkles, Sunrise, Target, User, Wallet,
+  Pin, Send, Sparkles, Sunrise, Target, User, Wallet,
 } from 'lucide-react'
 import { Button, Card, Empty, Input, Progress } from '@/components/ui'
 import { InOutChart } from '@/components/charts'
@@ -14,11 +14,13 @@ import { TaskRow } from '@/components/task-row'
 import { HabitInput } from '@/components/habit-input'
 import { OutreachLogger } from '@/components/outreach-logger'
 import { MoneyToday } from '@/components/home/money-today'
+import { noteSnippet, noteTitle } from '@/components/notes'
 import { useSession } from '@/components/shell/session'
-import { STAGES } from '@/components/forms/crm-forms'
 import { useMutate, useRows } from '@/lib/db/hooks'
 import type { Lead } from '@/lib/db/types'
-import { byCategory, checkinStreak, flows, followUpsDue, inRange, lastDays, monthly, mrr, outreachTotals, pipeline } from '@/lib/metrics'
+import { byCategory, checkinStreak, flows, followUpsDue, inRange, lastDays, monthly, mrr, pipeline } from '@/lib/metrics'
+import { channelStats, STAGES } from '@/lib/outreach'
+import { useChannels } from '@/lib/settings'
 import { daysUntil, greeting, monthEnd, monthStart, nice, taxYear, today, weekStart } from '@/lib/dates'
 import { money, moneyShort, pct, sum } from '@/lib/money'
 import { estimateTax } from '@/lib/tax'
@@ -91,6 +93,8 @@ export default function HomePage() {
   const { data: habitLogs } = useRows('habit_logs', { filters: [{ col: 'date', op: 'gte', value: lastDays(7)[0] }] })
   const { data: logs } = useRows('outreach_logs', { filters: [{ col: 'date', op: 'gte', value: weekStart() }] })
   const { data: goals } = useRows('goals', { filters: [{ col: 'done', op: 'eq', value: false }] })
+  const { data: notes } = useRows('notes', { order: [{ col: 'updated_at', asc: false }] })
+  const pinned = notes.filter((n) => n.pinned)
   const { data: txs } = useRows('transactions', { order: [{ col: 'date', asc: false }, { col: 'created_at', asc: false }] }, { enabled: s.isOwner })
   const { data: cats } = useRows('categories', { order: [{ col: 'sort' }] }, { enabled: s.isOwner })
   const { data: savings } = useRows('savings_goals', undefined, { enabled: s.isOwner })
@@ -105,14 +109,17 @@ export default function HomePage() {
   // ── derived ──
   const doneToday = checkins.some((c) => c.date === t)
   const streak = checkinStreak(checkins)
-  const due = followUpsDue(leads)
+  const [channels] = useChannels()
+  const allDue = followUpsDue(leads)
+  const due = allDue.filter((l) => l.stage !== 'sent')
+  const nudges = channels.map((c) => ({ c, n: allDue.filter((l) => l.stage === 'sent' && l.source === c.id).length })).filter((x) => x.n > 0)
   const dueTasks = tasks.filter((x) => x.due_date && x.due_date <= t).sort((a, b) => (a.due_date! < b.due_date! ? -1 : 1))
   const habitsToday = habitLogs.filter((l) => l.date === t && l.value)
-  const outreachToday = logs.filter((l) => l.date === t && (l.sent || l.replies || l.calls_booked))
-  const week = outreachTotals(logs)
+  const outreachToday = channelStats(channels, leads, logs, t, t).sent > 0
+  const week = channelStats(channels, leads, logs, weekStart(), t)
   const pipe = pipeline(leads)
 
-  const fin = useMemo(() => {
+  const fin = (() => {
     const biz = txs.filter((x) => x.scope === 'business'), per = txs.filter((x) => x.scope === 'personal')
     const bizCats = cats.filter((c) => c.scope === 'business'), perCats = cats.filter((c) => c.scope === 'personal')
     const last = subMonths(new Date(), 1)
@@ -132,7 +139,7 @@ export default function HomePage() {
       uncategorised: txs.filter((x) => !x.category_id).length,
       todayCount: txs.filter((x) => x.date === t).length,
     }
-  }, [txs, cats, t])
+  })()
 
   const est = estimateTax(fin.ytd.net, tax.otherIncome)
   const netWorth = sum(nw.map((i) => (i.kind === 'asset' ? Number(i.balance) : -Number(i.balance))))
@@ -149,7 +156,7 @@ export default function HomePage() {
 
   const steps = [
     ...(habits.length ? [{ done: habitsToday.length >= habits.length, label: `Habits ${habitsToday.length}/${habits.length}`, href: '#log' }] : []),
-    { done: outreachToday.length > 0, label: 'Outreach', href: '#log' },
+    { done: outreachToday, label: 'Outreach', href: '#log' },
     ...(s.isOwner ? [{ done: fin.todayCount > 0, label: 'Money', href: '#log' }] : []),
     { done: due.length === 0, label: due.length ? `${due.length} follow-ups` : 'Follow-ups', href: '#today' },
     { done: dueTasks.length === 0, label: dueTasks.length ? `${dueTasks.length} tasks` : 'Tasks', href: '#today' },
@@ -228,6 +235,12 @@ export default function HomePage() {
           {due.length ? <div className="-my-1 divide-y divide-line">{due.slice(0, 5).map((l) => <FollowUpRow key={l.id} lead={l} onOpen={setOpen} />)}</div>
             : <p className="py-1 text-[13px] text-faint">Nobody waiting on you ✓</p>}
           {due.length > 5 && <Link href="/pipeline" className="text-xs text-muted hover:text-fg">+{due.length - 5} more</Link>}
+          {nudges.length > 0 && (
+            <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
+              <span>No reply yet:</span>
+              {nudges.map(({ c, n }) => <Link key={c.id} href={`/outreach#${c.id}`} className="rounded-md bg-warn-soft px-1.5 py-0.5 font-medium text-warn hover:underline">{c.label} {n}</Link>)}
+            </p>
+          )}
 
           <Sub right={<Link href="/tasks" className="text-[11px] text-faint hover:text-fg">All tasks</Link>}>Tasks</Sub>
           <div className="-my-1">{dueTasks.slice(0, 6).map((x) => <TaskRow key={x.id} task={x} clients={clients} />)}</div>
@@ -251,7 +264,7 @@ export default function HomePage() {
           ) : <p className="py-1 text-[13px] text-faint">No calls booked</p>}
         </Panel>
 
-        <Panel title="Goals & habits" icon={Target} href="/goals" className="lg:col-span-2 xl:col-span-1">
+        <Panel title="Goals, habits & notes" icon={Target} href="/goals" className="lg:col-span-2 xl:col-span-1">
           {goals.length > 0 && (
             <ul className="flex flex-col gap-3">
               {goals.slice(0, 5).map((g) => {
@@ -287,6 +300,21 @@ export default function HomePage() {
               </div>
             </>
           )}
+          {pinned.length > 0 && (
+            <>
+              <Sub right={<Link href="/notes" className="text-[11px] text-faint hover:text-fg">All notes</Link>}>Pinned notes</Sub>
+              <ul className="flex flex-col gap-1">
+                {pinned.slice(0, 4).map((n) => (
+                  <li key={n.id}>
+                    <Link href={`/notes#${n.id}`} className="-mx-1.5 flex items-start gap-2 rounded-md px-1.5 py-1 hover:bg-surface-2">
+                      <Pin className="mt-0.5 size-3 shrink-0 text-accent" />
+                      <span className="min-w-0"><span className="block truncate text-[13px]">{noteTitle(n)}</span><span className="block truncate text-[11px] text-faint">{noteSnippet(n)}</span></span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
           {!goals.length && !habits.length && <Empty icon={Target} title="No goals yet" className="py-6" />}
         </Panel>
       </div>
@@ -298,7 +326,7 @@ export default function HomePage() {
             <div>
               <Sub right={<Link href="/pipeline" className="text-[11px] text-faint hover:text-fg">Board</Link>}>Pipeline</Sub>
               <ul className="flex flex-col gap-1.5">
-                {STAGES.filter((x) => x.id !== 'lost').map((st) => {
+                {STAGES.filter((x) => x.id !== 'lost' && x.id !== 'sent').map((st) => {
                   const items = leads.filter((l) => l.stage === st.id && (st.id !== 'won' || l.stage_changed_at.slice(0, 7) === t.slice(0, 7)))
                   const val = sum(items.map((l) => l.value))
                   return (
@@ -313,7 +341,7 @@ export default function HomePage() {
               </ul>
               <Sub right={<Link href="/outreach" className="text-[11px] text-faint hover:text-fg">Outreach</Link>}>This week</Sub>
               <div className="grid grid-cols-3 gap-1.5">
-                {[['Sent', week.sent], ['Replies', week.replies], ['Calls', week.calls]].map(([l, v]) => (
+                {[['Sent', week.sent], ['Replies', week.replied], ['Calls', week.calls]].map(([l, v]) => (
                   <div key={l} className="rounded-lg bg-surface-2 px-2.5 py-1.5"><p className="text-[11px] text-muted">{l}</p><p className="num text-sm font-semibold">{v}</p></div>
                 ))}
               </div>
