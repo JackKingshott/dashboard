@@ -8,8 +8,8 @@ The daily HQ for Scale Storm: CRM, outreach, business and personal finance, and 
 
 | | |
 |---|---|
-| **Home** | Just today: four numbers (MRR, cash in, profit, personal spend), one checklist (habits, outreach, money, follow-ups, tasks and any weekly routine) that opens one step at a time, *Close the day* for your streak, and what's coming up. |
-| **Navigation** | Seven places: Home, Sales (Pipeline + Outreach), Clients, Planner (Tasks + Meetings), Money, Goals, Notes. |
+| **Home** | Just today, split into **Business** and **Personal**. Each side is a short to-do list (follow-ups, outreach targets per channel, tasks, business money · habits, personal spending), with the very next thing marked. Rows open in place. *Close the day* keeps your streak; *Coming up* shows the next calls. Light theme by default. |
+| **Menu** | Home, Planner (Tasks + Meetings), Clients, Goals, Notes. Sales (Pipeline + Outreach) and Money can be switched on in Settings → Menu. |
 | **Pipeline** | Everyone who's replied, across all channels (Replied → Call booked → Proposal → Won/Lost), follow-up dates, activity log, one click from Won to client |
 | **Clients** | Retainer, project and hourly billing, MRR, health, renewal warnings, deliverables, notes and call log, payments received |
 | **Outreach** | A CRM per channel (Cold email, Upwork, LinkedIn): Sent → Replied → Call booked → Proposal → Won/Lost boards. Upwork proposals and LinkedIn DMs are logged one by one, with "no reply" nudges; cold email is a sent counter plus a record per reply. Reply, call and close rates per channel; Connects per win; replies by campaign, template and message type. |

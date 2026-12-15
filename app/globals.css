@@ -4,15 +4,16 @@
 
 /* ─── Scale Storm design tokens ─────────────────────────────────── */
 :root {
-  --bg: #f7f7f8;
+  /* Light, clean and airy: warm off-white page, white cards, hairline borders */
+  --bg: #f6f6f3;
   --surface: #ffffff;
-  --surface-2: #f2f2f4;
-  --surface-3: #e9e9ec;
-  --border: rgba(10, 10, 20, 0.08);
-  --border-strong: rgba(10, 10, 20, 0.14);
-  --text: #17171c;
-  --muted: #5d5d68;
-  --faint: #8e8e99;
+  --surface-2: #f3f3f0;
+  --surface-3: #e8e8e4;
+  --border: rgba(20, 20, 10, 0.07);
+  --border-strong: rgba(20, 20, 10, 0.16);
+  --text: #1d1d1f;
+  --muted: #6e6e73;
+  --faint: #a1a1a6;
   --accent: #5b4cf0;
   --accent-hover: #4c3ee0;
   --accent-soft: rgba(91, 76, 240, 0.1);
@@ -28,8 +29,8 @@
   --series-2: #f47230;
   --series-3: #00b894;
   --grid: #ececef;
-  --shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 4px 16px rgba(0, 0, 0, 0.04);
-  --shadow-lg: 0 8px 40px rgba(0, 0, 0, 0.12);
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.03), 0 6px 24px rgba(0, 0, 0, 0.04);
+  --shadow-lg: 0 12px 48px rgba(0, 0, 0, 0.12);
 }
 
 .dark {

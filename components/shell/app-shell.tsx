@@ -11,7 +11,7 @@ import { Badge, Button, Dialog, Kbd, Segmented } from '@/components/ui'
 import { TransactionForm } from '@/components/forms/transaction-form'
 import { LeadForm, MeetingForm, TaskForm } from '@/components/forms/crm-forms'
 import { NoteQuickForm } from '@/components/notes'
-import { useRows } from '@/lib/db/hooks'
+import { useRows, useSetting } from '@/lib/db/hooks'
 import { checkinStreak } from '@/lib/metrics'
 import { today } from '@/lib/dates'
 import { cn, initials } from '@/lib/utils'
@@ -22,24 +22,30 @@ type QuickKind = 'money' | 'lead' | 'task' | 'meeting' | 'note'
 const QuickCtx = createContext<(k?: QuickKind) => void>(() => {})
 export const useQuickAdd = () => useContext(QuickCtx)
 
-interface NavItem { href: string; label: string; icon: React.ComponentType<{ className?: string }>; owner?: boolean; also?: string[] }
-/** Seven places, nothing more. Sales = pipeline + outreach; Planner = tasks + meetings. */
-const NAV: NavItem[][] = [
-  [
-    { href: '/', label: 'Home', icon: Home },
-  ],
-  [
-    { href: '/pipeline', label: 'Sales', icon: KanbanSquare, also: ['/outreach'] },
-    { href: '/clients', label: 'Clients', icon: Users },
-    { href: '/tasks', label: 'Planner', icon: CheckSquare, also: ['/meetings'] },
-  ],
-  [
-    { href: '/finance', label: 'Money', icon: Wallet, owner: true },
-    { href: '/goals', label: 'Goals', icon: Target },
-    { href: '/notes', label: 'Notes', icon: NotebookPen },
-  ],
+interface NavItem { href: string; label: string; icon: React.ComponentType<{ className?: string }>; owner?: boolean; also?: string[]; optional?: MenuExtra }
+export type MenuExtra = 'sales' | 'money'
+/**
+ * Only what's used every week. Sales and Money are hidden by default (you log
+ * outreach and money on Home) and can be switched back on in Settings.
+ */
+const NAV: NavItem[] = [
+  { href: '/', label: 'Home', icon: Home },
+  { href: '/tasks', label: 'Planner', icon: CheckSquare, also: ['/meetings'] },
+  { href: '/clients', label: 'Clients', icon: Users },
+  { href: '/goals', label: 'Goals', icon: Target },
+  { href: '/notes', label: 'Notes', icon: NotebookPen },
+  { href: '/pipeline', label: 'Sales', icon: KanbanSquare, also: ['/outreach'], optional: 'sales' },
+  { href: '/finance', label: 'Money', icon: Wallet, owner: true, optional: 'money' },
 ]
-const ALSO = Object.fromEntries(NAV.flat().map((n) => [n.href, n.also ?? []]))
+export function useMenuExtras() {
+  return useSetting<Record<MenuExtra, boolean>>('menu_extras', { sales: false, money: false })
+}
+function useNav() {
+  const s = useSession()
+  const [extras] = useMenuExtras()
+  return NAV.filter((n) => (!n.owner || s.isOwner) && (!n.optional || extras[n.optional]))
+}
+const ALSO = Object.fromEntries(NAV.map((n) => [n.href, n.also ?? []]))
 
 const isActive = (path: string, href: string) => (href === '/' ? path === '/' : [href, ...(ALSO[href] ?? [])].some((h) => path === h || path.startsWith(h + '/')))
 
@@ -63,6 +69,7 @@ function CheckinBadge() {
 function Sidebar({ onQuick }: { onQuick: () => void }) {
   const path = usePathname()
   const s = useSession()
+  const nav = useNav()
   return (
     <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-line bg-bg px-3 py-4 lg:flex">
       <div className="flex items-center justify-between px-2 pb-5">
@@ -74,9 +81,9 @@ function Sidebar({ onQuick }: { onQuick: () => void }) {
         <span className="rounded bg-white/15 px-1.5 font-mono text-[10px]">N</span>
       </Button>
       <nav className="flex flex-1 flex-col gap-5 overflow-y-auto">
-        {NAV.map((group, i) => (
+        {[nav].map((group, i) => (
           <div key={i} className="flex flex-col gap-0.5">
-            {group.filter((n) => !n.owner || s.isOwner).map((n) => (
+            {group.map((n) => (
               <Link key={n.href} href={n.href}
                 className={cn(
                   'flex h-8 items-center gap-2.5 rounded-lg px-2.5 text-[13px] font-medium transition-colors',
@@ -105,15 +112,16 @@ function Sidebar({ onQuick }: { onQuick: () => void }) {
 
 function MobileNav({ onQuick }: { onQuick: () => void }) {
   const path = usePathname()
+  const nav = useNav()
   const s = useSession()
   const [more, setMore] = useState(false)
   const tabs = [
     { href: '/', label: 'Home', icon: Home },
-    { href: '/pipeline', label: 'Sales', icon: KanbanSquare },
+    { href: '/tasks', label: 'Planner', icon: CheckSquare },
     { href: '#quick', label: 'Add', icon: Plus, center: true },
-    s.isOwner ? { href: '/finance', label: 'Money', icon: Wallet } : { href: '/tasks', label: 'Tasks', icon: CheckSquare },
+    { href: '/notes', label: 'Notes', icon: NotebookPen },
   ]
-  const rest = NAV.flat().filter((n) => (!n.owner || s.isOwner) && !tabs.some((t) => t.href === n.href))
+  const rest = nav.filter((n) => !tabs.some((t) => t.href === n.href))
   return (
     <>
       <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-line bg-bg/85 px-4 backdrop-blur-xl lg:hidden">
