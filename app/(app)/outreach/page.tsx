@@ -1,5 +1,6 @@
 'use client'
 
+import { SubNav, SALES } from '@/components/sub-nav'
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { format, parseISO } from 'date-fns'
@@ -324,6 +325,7 @@ export default function OutreachPage() {
 
   return (
     <div>
+      <SubNav items={SALES} />
       <PageHeader title="Outreach" sub="Every channel, from first message to closed deal."
         actions={<Segmented size="sm" value={period} onChange={setPeriod} options={[
           { value: 'week', label: 'Week' }, { value: 'month', label: 'Month' }, { value: '30', label: '30d' }, { value: '90', label: '90d' },

@@ -5,8 +5,7 @@ import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { useTheme } from 'next-themes'
 import {
-  CalendarDays, CheckSquare, ChevronRight, Home, KanbanSquare, LogOut, Menu, Moon, Plus, Send, Settings, Sun,
-  NotebookPen, Target, Users, Wallet,
+  CheckSquare, ChevronRight, Home, KanbanSquare, LogOut, Menu, Moon, Plus, Settings, Sun, NotebookPen, Target, Users, Wallet,
 } from 'lucide-react'
 import { Badge, Button, Dialog, Kbd, Segmented } from '@/components/ui'
 import { TransactionForm } from '@/components/forms/transaction-form'
@@ -23,26 +22,26 @@ type QuickKind = 'money' | 'lead' | 'task' | 'meeting' | 'note'
 const QuickCtx = createContext<(k?: QuickKind) => void>(() => {})
 export const useQuickAdd = () => useContext(QuickCtx)
 
-interface NavItem { href: string; label: string; icon: React.ComponentType<{ className?: string }>; owner?: boolean }
+interface NavItem { href: string; label: string; icon: React.ComponentType<{ className?: string }>; owner?: boolean; also?: string[] }
+/** Seven places, nothing more. Sales = pipeline + outreach; Planner = tasks + meetings. */
 const NAV: NavItem[][] = [
   [
     { href: '/', label: 'Home', icon: Home },
   ],
   [
-    { href: '/pipeline', label: 'Pipeline', icon: KanbanSquare },
+    { href: '/pipeline', label: 'Sales', icon: KanbanSquare, also: ['/outreach'] },
     { href: '/clients', label: 'Clients', icon: Users },
-    { href: '/outreach', label: 'Outreach', icon: Send },
-    { href: '/tasks', label: 'Tasks', icon: CheckSquare },
-    { href: '/meetings', label: 'Meetings', icon: CalendarDays },
+    { href: '/tasks', label: 'Planner', icon: CheckSquare, also: ['/meetings'] },
   ],
   [
-    { href: '/finance', label: 'Finance', icon: Wallet, owner: true },
-    { href: '/goals', label: 'Goals & habits', icon: Target },
+    { href: '/finance', label: 'Money', icon: Wallet, owner: true },
+    { href: '/goals', label: 'Goals', icon: Target },
     { href: '/notes', label: 'Notes', icon: NotebookPen },
   ],
 ]
+const ALSO = Object.fromEntries(NAV.flat().map((n) => [n.href, n.also ?? []]))
 
-const isActive = (path: string, href: string) => (href === '/' ? path === '/' : path === href || path.startsWith(href + '/'))
+const isActive = (path: string, href: string) => (href === '/' ? path === '/' : [href, ...(ALSO[href] ?? [])].some((h) => path === h || path.startsWith(h + '/')))
 
 function ThemeToggle() {
   const { resolvedTheme, setTheme } = useTheme()
@@ -110,9 +109,9 @@ function MobileNav({ onQuick }: { onQuick: () => void }) {
   const [more, setMore] = useState(false)
   const tabs = [
     { href: '/', label: 'Home', icon: Home },
-    { href: '/pipeline', label: 'Pipeline', icon: KanbanSquare },
+    { href: '/pipeline', label: 'Sales', icon: KanbanSquare },
     { href: '#quick', label: 'Add', icon: Plus, center: true },
-    s.isOwner ? { href: '/finance', label: 'Finance', icon: Wallet } : { href: '/tasks', label: 'Tasks', icon: CheckSquare },
+    s.isOwner ? { href: '/finance', label: 'Money', icon: Wallet } : { href: '/tasks', label: 'Tasks', icon: CheckSquare },
   ]
   const rest = NAV.flat().filter((n) => (!n.owner || s.isOwner) && !tabs.some((t) => t.href === n.href))
   return (

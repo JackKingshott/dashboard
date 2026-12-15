@@ -1,5 +1,6 @@
 'use client'
 
+import { SubNav, PLANNER } from '@/components/sub-nav'
 import { useState } from 'react'
 import { CheckSquare, Plus } from 'lucide-react'
 import { Button, Card, Dialog, Empty, Input, PageHeader, Select } from '@/components/ui'
@@ -38,6 +39,7 @@ export default function TasksPage() {
 
   return (
     <div className="mx-auto max-w-3xl">
+      <SubNav items={PLANNER} />
       <PageHeader title="Tasks" sub="To-dos and client deliverables in one list."
         actions={<>
           <Select value={client} onChange={(e) => setClient(e.target.value)} className="w-44">
