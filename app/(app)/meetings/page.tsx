@@ -1,5 +1,6 @@
 'use client'
 
+import { SubNav, PLANNER } from '@/components/sub-nav'
 import { useMemo, useState } from 'react'
 import Link from 'next/link'
 import { format, isToday, isTomorrow, parseISO } from 'date-fns'
@@ -56,6 +57,7 @@ export default function MeetingsPage() {
       <button key={x.id} onClick={() => setEdit(x)} className="flex w-full items-center gap-4 px-4 py-3 text-left transition-colors hover:bg-surface-2/60">
         <span className="num w-12 shrink-0 text-sm font-medium">{format(d, 'HH:mm')}</span>
         <div className="min-w-0 flex-1">
+      <SubNav items={PLANNER} />
           <p className="truncate text-sm font-medium">{x.title}</p>
           <p className="truncate text-xs text-muted">{x.duration_min} min{x.location ? ` · ${x.location}` : ''}{x.outcome ? ` · ${x.outcome}` : ''}</p>
         </div>

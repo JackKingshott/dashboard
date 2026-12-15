@@ -44,7 +44,7 @@ export function NoteEditor({ note, onBack, onDeleted }: { note: Note; onBack?: (
   return (
     <div className="flex h-full flex-col">
       <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-2.5">
-        {onBack && <Button variant="ghost" size="icon-sm" onClick={onBack} aria-label="Back to notes" className="lg:hidden"><ArrowLeft /></Button>}
+        {onBack && <Button variant="ghost" size="icon-sm" onClick={onBack} aria-label="Back to notes" className="md:hidden"><ArrowLeft /></Button>}
         <Segmented size="sm" value={note.scope} onChange={(scope) => m.update(note.id, { scope })}
           options={[{ value: 'business', label: 'Business' }, { value: 'personal', label: 'Personal' }]} />
         {note.scope === 'business' && (

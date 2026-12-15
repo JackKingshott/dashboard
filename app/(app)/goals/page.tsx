@@ -156,11 +156,11 @@ function HabitRow({ h, onEdit }: { h: Habit; onEdit: () => void }) {
           <span className="flex items-center gap-1" title="Current streak"><Flame className={cn('size-3.5', streak ? 'text-warn' : 'text-faint')} /><b className="num">{streak}</b></span>
           <span className="text-faint" title="Best streak">best <b className="num text-muted">{best}</b></span>
         </div>
-        <div className="flex gap-[3px]" aria-label="Last 28 days">
-          {days.map((d) => {
+        <div className="flex gap-[3px]" aria-label="Recent days (28 on larger screens, 14 on phones)">
+          {days.map((d, i) => {
             const l = byDate.get(d)
             return <span key={d} title={`${nice(d)}${l?.value ? `: ${l.value === 'true' ? 'done' : l.value === 'false' ? 'skipped' : l.value}` : ''}`}
-              className={cn('size-3 rounded-[3px]', l?.success ? 'bg-good' : l ? 'bg-bad/40' : 'bg-surface-3', d === today() && 'ring-1 ring-fg/40')} />
+              className={cn('size-3 rounded-[3px]', i < 14 && 'max-sm:hidden', l?.success ? 'bg-good' : l ? 'bg-bad/40' : 'bg-surface-3', d === today() && 'ring-1 ring-fg/40')} />
           })}
         </div>
       </div>

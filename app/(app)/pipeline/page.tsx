@@ -1,5 +1,6 @@
 'use client'
 
+import { SubNav, SALES } from '@/components/sub-nav'
 import { useMemo, useState } from 'react'
 import { Clock, Plus, Search } from 'lucide-react'
 import { Badge, Button, Dialog, Input, PageHeader, Segmented, Stat } from '@/components/ui'
@@ -79,6 +80,7 @@ export default function PipelinePage() {
 
   return (
     <div>
+      <SubNav items={SALES} />
       <PageHeader title="Pipeline" sub="Everyone who’s replied, across every channel. Drag between stages; click one for details."
         actions={<Button variant="primary" onClick={() => setAdding(true)}><Plus />New lead</Button>} />
 
