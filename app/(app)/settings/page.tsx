@@ -5,8 +5,9 @@ import { useQuery } from '@tanstack/react-query'
 import { useTheme } from 'next-themes'
 import { toast } from 'sonner'
 import { Archive, CalendarDays, Check, Database, Download, Landmark, Plus, Repeat, RotateCcw, Trash2, Users, X } from 'lucide-react'
-import { Badge, Button, Card, CardHeader, Field, Input, PageHeader, Segmented, Select } from '@/components/ui'
+import { Badge, Button, Card, CardHeader, Field, Input, PageHeader, Segmented, Select, Checkbox } from '@/components/ui'
 import { useSession } from '@/components/shell/session'
+import { useMenuExtras, type MenuExtra } from '@/components/shell/app-shell'
 import { getDb } from '@/lib/db/adapter'
 import { useMutate, useRows } from '@/lib/db/hooks'
 import { TABLES, type Category, type Scope, type Table } from '@/lib/db/types'
@@ -50,6 +51,27 @@ function Profile() {
         </div>
       </div>
       {s.email && <p className="mt-3 text-xs text-faint">Signed in as {s.email}</p>}
+    </Section>
+  )
+}
+
+function Menu() {
+  const s = useSession()
+  const [extras, setExtras] = useMenuExtras()
+  const rows: { key: MenuExtra; label: string; sub: string; owner?: boolean }[] = [
+    { key: 'sales', label: 'Sales', sub: 'Pipeline board and per-channel outreach stats' },
+    { key: 'money', label: 'Money', sub: 'Transactions, bank import, budgets, tax, net worth', owner: true },
+  ]
+  return (
+    <Section id="menu" title="Menu" sub="Keep the menu short. Switch on extra sections if you start using them weekly.">
+      <div className="flex flex-col divide-y divide-line">
+        {rows.filter((r) => !r.owner || s.isOwner).map((r) => (
+          <label key={r.key} className="flex cursor-pointer items-center gap-3 py-3">
+            <div className="flex-1"><p className="text-sm font-medium">{r.label}</p><p className="text-xs text-muted">{r.sub}</p></div>
+            <Checkbox checked={!!extras[r.key]} onChange={(v) => setExtras({ ...extras, [r.key]: v })} label={`Show ${r.label}`} />
+          </label>
+        ))}
+      </div>
     </Section>
   )
 }
@@ -301,6 +323,7 @@ export default function SettingsPage() {
     <div className="mx-auto flex max-w-3xl flex-col gap-6">
       <PageHeader title="Settings" className="mb-0" />
       <Profile />
+      <Menu />
       <Channels />
       <Routines />
       {s.isOwner && <Categories />}

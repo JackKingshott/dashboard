@@ -20,7 +20,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
     defaultOptions: { queries: { staleTime: 30_000, refetchOnWindowFocus: true, retry: 1 } },
   }))
   return (
-    <ThemeProvider attribute="class" defaultTheme="dark" enableSystem={false} disableTransitionOnChange>
+    <ThemeProvider attribute="class" defaultTheme="light" storageKey="ss-theme" enableSystem={false} disableTransitionOnChange>
       <QueryClientProvider client={qc}>
         {children}
         <Toasts />

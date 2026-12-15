@@ -9,15 +9,12 @@ const geistMono = Geist_Mono({ subsets: ['latin'], variable: '--font-geist-mono'
 export const metadata: Metadata = {
   title: { default: 'Scale Storm', template: '%s · Scale Storm' },
   description: 'Scale Storm HQ: CRM, outreach, finance and goals.',
-  appleWebApp: { capable: true, title: 'Scale Storm', statusBarStyle: 'black-translucent' },
+  appleWebApp: { capable: true, title: 'Scale Storm', statusBarStyle: 'default' },
   robots: { index: false, follow: false },
 }
 
 export const viewport: Viewport = {
-  themeColor: [
-    { media: '(prefers-color-scheme: dark)', color: '#09090b' },
-    { media: '(prefers-color-scheme: light)', color: '#f7f7f8' },
-  ],
+  themeColor: '#f6f6f3',
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',

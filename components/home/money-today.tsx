@@ -15,14 +15,15 @@ import { cn } from '@/lib/utils'
 type LastImport = Partial<Record<Scope, { at: string; count: number; to: string }>>
 
 /** One-line money entry + what's been logged today. */
-export function MoneyToday() {
+export function MoneyToday({ scope: fixed }: { scope?: Scope } = {}) {
   const t = today()
   const { data: cats } = useRows('categories', { order: [{ col: 'sort' }] })
   const { data: recent } = useRows('transactions', { order: [{ col: 'date', asc: false }], limit: 400 })
   const m = useMutate('transactions')
   const [last] = useSetting<LastImport>('last_import', {})
 
-  const [scope, setScope] = useState<Scope>(() => (localStorage.getItem('ss:last-scope') as Scope) || 'personal')
+  const [chosen, setScope] = useState<Scope>(() => (localStorage.getItem('ss:last-scope') as Scope) || 'personal')
+  const scope = fixed ?? chosen
   const [dir, setDir] = useState<'out' | 'in'>('out')
   const [amount, setAmount] = useState('')
   const [desc, setDesc] = useState('')
@@ -30,7 +31,7 @@ export function MoneyToday() {
 
   const kind = dir === 'in' ? 'income' : 'expense'
   const options = cats.filter((c) => c.scope === scope && !c.archived && (c.kind === kind || c.kind === 'transfer'))
-  const todays = recent.filter((x) => x.date === t)
+  const todays = recent.filter((x) => x.date === t && (!fixed || x.scope === fixed))
   const suggestions = useMemo(() => [...new Set(recent.filter((x) => x.scope === scope).map((x) => x.description).filter(Boolean))].slice(0, 60) as string[], [recent, scope])
 
   const onDesc = (v: string) => {
@@ -51,18 +52,18 @@ export function MoneyToday() {
     setAmount(''); setDesc(''); setCat('')
   }
 
-  const stale = (['business', 'personal'] as Scope[]).filter((s) => !last[s] || daysUntil(last[s]!.at.slice(0, 10)) < -7)
+  const stale = (fixed ? [fixed] : (['business', 'personal'] as Scope[])).filter((s) => !last[s] || daysUntil(last[s]!.at.slice(0, 10)) < -7)
 
   return (
     <div className="flex flex-col gap-2.5">
       <form onSubmit={add} className="flex flex-col gap-2">
         <div className="flex gap-1.5">
-          <div className="flex rounded-lg border border-line bg-surface-2 p-0.5 text-xs font-medium">
+          {!fixed && <div className="flex rounded-lg border border-line bg-surface-2 p-0.5 text-xs font-medium">
             {(['personal', 'business'] as const).map((s) => (
               <button key={s} type="button" onClick={() => { setScope(s); setCat('') }}
                 className={cn('h-7 rounded-md px-2 capitalize', scope === s ? 'bg-surface text-fg ring-1 ring-line' : 'text-muted')}>{s === 'personal' ? 'Personal' : 'Business'}</button>
             ))}
-          </div>
+          </div>}
           <button type="button" onClick={() => { setDir(dir === 'out' ? 'in' : 'out'); setCat('') }} aria-label="Toggle money in or out"
             className={cn('flex h-8 items-center gap-1 rounded-lg border px-2 text-xs font-medium', dir === 'in' ? 'border-good/40 bg-good-soft text-good' : 'border-line bg-surface-2 text-muted')}>
             {dir === 'in' ? <Plus className="size-3.5" /> : <Minus className="size-3.5" />}{dir === 'in' ? 'In' : 'Out'}
